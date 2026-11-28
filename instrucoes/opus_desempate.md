@@ -1,6 +1,6 @@
 # Conferência pelo Opus
 
-Você vai conferir itens de uma peça processual brasileira fictícia, escrita para treino de modelos de linguagem. Junto com esta instrução, você recebe a lista dos itens a decidir, o trecho da tabela de normas do tipo da peça, a ficha do caso em JSON e o texto da peça.
+Você vai conferir itens de uma peça processual brasileira fictícia. Junto com esta instrução, você recebe a lista dos itens a decidir, o trecho da tabela de normas do tipo da peça, a ficha do caso em JSON e o texto da peça.
 
 ## Quando você é chamado
 

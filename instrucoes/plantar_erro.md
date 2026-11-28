@@ -1,6 +1,6 @@
 # Cópia com erro
 
-Você vai criar uma cópia de uma peça processual brasileira fictícia, escrita para treino de modelos de linguagem, com um erro plantado de propósito. A cópia serve para testar se os conferentes da fábrica acham o erro. Junto com esta instrução, você recebe, em JSON, o erro pedido (o tipo, o que ele é e se deve ser sutil ou direto) e o texto inteiro da peça original.
+Você vai criar uma cópia de uma peça processual brasileira fictícia, com um erro plantado de propósito. A cópia serve para testar se os conferentes da fábrica acham o erro. Junto com esta instrução, você recebe, em JSON, o erro pedido (o tipo, o que ele é e se deve ser sutil ou direto) e o texto inteiro da peça original.
 
 ## O que fazer
 

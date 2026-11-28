@@ -92,11 +92,14 @@ fracao_limite_contexto_ensaio = 0.75   # ARQUITETURA §2.1, §5.12.4 e §7.2
 divisor_caracteres_por_token = 3   # ARQUITETURA §2.1, §5.12.4 e §7.2
 porteiro_intervalo_segundos = 60   # ARQUITETURA §2.1, §5.12.4 e §7.2
 porteiro_espera_maxima_minutos = 15   # ARQUITETURA §2.1, §5.12.4 e §7.2
+porteiro_python = "/opt/homebrew/bin/python3"   # brief 030: comando completo do porteiro (INTEGRACAO.md §4.1)
+porteiro_caminho = "/Users/sidarta48/github/porteiro_local/bin/porteiro"   # brief 030, conferido em 2026-11-28
+porteiro_tempo_limite_segundos = 30   # brief 030: passou disso, vale como resposta 3
 fracao_pecas_risco_baixo = 0.2           # 2 das 10 manifestações
 
 [janela_local]
 inicio = "00:00"   # responsável, 2026-11-23: janela de 24 horas
-fim = "23:59"      # a regra de estado.py não aceita início igual ao fim; fica de fora só o último minuto do dia
+fim = "00:00"      # início igual ao fim vale 24 horas (brief 027, correção 3)
 
 [valvula]
 espera_risco_medio_horas = 72   # ARQUITETURA §5.12.4

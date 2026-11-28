@@ -10,3 +10,7 @@
 - Critério de conclusão: <o da fase no PLANO, ou parte dele>
 - Fora do escopo:
 - Depende de: <briefs anteriores>
+
+## Recomendação de execução
+
+<modelo do Claude recomendado para executar o brief>: <uma linha de motivo>

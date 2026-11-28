@@ -1,6 +1,6 @@
 # Ficha do caso fictício
 
-Você vai criar o caso fictício de uma peça processual brasileira, para treino de modelos de linguagem. Tudo é inventado: nenhum fato, nome, número ou documento pode ser de um caso real.
+Você vai criar o caso fictício de uma peça processual brasileira. Tudo é inventado: nenhum fato, nome, número ou documento pode ser de um caso real.
 
 ## O que você recebe
 

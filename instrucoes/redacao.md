@@ -1,6 +1,6 @@
 # Redação da peça
 
-Você vai escrever uma peça processual brasileira fictícia, para treino de modelos de linguagem. Junto com esta instrução, você recebe a estrutura montada do tipo da peça, o trecho da tabela de normas do tipo e a ficha do caso, em JSON.
+Você vai escrever uma peça processual brasileira fictícia. Junto com esta instrução, você recebe a estrutura montada do tipo da peça, o trecho da tabela de normas do tipo e a ficha do caso, em JSON.
 
 ## Como escrever
 

@@ -61,6 +61,7 @@ QUEDA_LOCAL = "modelo_local"
 SUBSTITUICAO_OPUS = "substituicao_opus"
 PAUSA_7_DIAS = "modelo_local_7_dias"
 NAO_CABE = "nao_cabe"
+RECUSA = "recusa"  # brief 030: a API recusou; não há segundo pedido igual
 ACIMA_DO_LIMITE = "acima_do_limite_do_ensaio"
 
 Acao = Literal[
@@ -347,8 +348,21 @@ def _destino_do_formato(ref: RefPeca, pedido: Pedido, servicos: Servicos) -> str
 
 
 def _fora_do_formato(
-    ref: RefPeca, etapa: Etapa, pedido: Pedido, caminho: str, servicos: Servicos
+    ref: RefPeca,
+    etapa: Etapa,
+    pedido: Pedido,
+    caminho: str,
+    servicos: Servicos,
+    situacao: str | None = None,
 ) -> Passo:
+    if situacao == RECUSA:
+        # Brief 030: a recusa se repete no pedido igual e é cobrada de novo; a peça vai
+        # direto ao destino de §5.12.8, como se o t2 também tivesse falhado.
+        _ocorrencia(
+            servicos, ref, "parada", RECUSA, f"{etapa.nome}: recusa da API em {pedido.nome}"
+        )
+        _gravar_destino(ref, _destino_do_formato(ref, pedido, servicos), servicos.arquivos)
+        return "seguir"
     if pedido.tentativa < TENTATIVA_MAXIMA:
         registrar_pedido(ref, etapa.nome, _gravar_t2(caminho, servicos), servicos.arquivos)
         return "seguir"
@@ -373,7 +387,7 @@ def _coletar(ref: RefPeca, etapa: Etapa, caminho: str, servicos: Servicos) -> Pa
         resposta = servicos.arquivos.ler_json(f"{RESPOSTAS}/{pedido.nome}.json", Resposta)
         if _receber(etapa, ref, resposta, servicos) is None:
             return "seguir"
-    return _fora_do_formato(ref, etapa, pedido, caminho, servicos)
+    return _fora_do_formato(ref, etapa, pedido, caminho, servicos, situacao)
 
 
 def dentro_da_janela(agora: datetime.datetime, servicos: Servicos) -> bool:

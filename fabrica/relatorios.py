@@ -33,6 +33,7 @@ from fabrica.comum.formatos import (
     Gabarito,
     Ocorrencia,
     Pedido,
+    Resposta,
     RespostasCartao,
     ResultadoConferenteLocal,
     ResultadoTeste,
@@ -1022,6 +1023,14 @@ def conferir_ensaio(rodada: str, etapas: Sequence[Any], servicos: Servicos) -> F
     ]:
         pedido = arquivos.ler_json(caminho, Pedido)
         motivos.append(f"resposta fora do formato no pedido {pedido.nome.removesuffix('_t2')}_t1")
+    # Brief 030: a recusa da API não gera t2; conta pela resposta t1 gravada.
+    for caminho in [
+        *arquivos.listar("saida/respostas", f"{rodada}_*_t1.json"),
+        *arquivos.listar("saida/respostas", f"{teste_conferentes.PREFIXO}{rodada}_*_t1.json"),
+    ]:
+        resposta = arquivos.ler_json(caminho, Resposta)
+        if resposta.situacao == "recusa":
+            motivos.append(f"recusa da API no pedido {resposta.pedido}")
     mudancas = diferencas(registro_rodada.impressoes, congelamento.impressoes())
     if arquivos.mudanca_pendente():
         mudancas.append("mudança pendente")

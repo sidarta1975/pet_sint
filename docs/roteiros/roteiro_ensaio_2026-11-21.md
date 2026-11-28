@@ -24,9 +24,9 @@ Confira cada item. Se algum faltar, não comece.
 |---|---|---|
 | Código integrado ao ramo principal | No GitHub, o pedido de integração #2 aparece como "Merged" | A fazer |
 | Repositório atualizado no Mac, no ramo principal | Passo 1.1 abaixo | A fazer depois da integração |
-| Python 3.12 e as bibliotecas | O ambiente `.venv` da pasta `~/github/pet_sint` | Pronto |
+| Python 3.12 e as bibliotecas | O ambiente `.venv` da pasta `~/github/pet_sint`. Para refazê-lo do zero, rode `uv sync` na pasta (brief 030) | Pronto |
 | Bash 5 do Homebrew | `bash --version` mostra "5." | Pronto (5.3.20) |
-| Verificação completa verde no Mac | `scripts/verificar.sh` termina com "1180 passed" | Pronto; rodar de novo depois do passo 1.1 |
+| Verificação completa verde no Mac | `scripts/verificar.sh` termina com "1231 passed" | Pronto; rodar de novo depois do passo 1.1 |
 | Chave da API | `echo ${ANTHROPIC_API_KEY:0:7}` mostra "sk-ant-" | A fazer |
 | Identificação do modelo local e janela de 24 horas no `config.toml` | Já gravadas no repositório (brief 026) | Pronto |
 | Textos de lei conferidos na fonte | Pendência do brief 014 | A fazer, antes do ensaio, porque mudar `dados/` depois dele obriga a um ensaio novo. O CEP e os feriados foram dispensados (2026-11-28) |
@@ -56,7 +56,7 @@ Depois rode a verificação completa:
 scripts/verificar.sh
 ```
 
-O resultado deve ser "1180 passed" ou mais, e nenhuma falha.
+O resultado deve ser "1231 passed" ou mais, e nenhuma falha.
 
 ### 1.2 Conferir o modelo local, antes de qualquer comando que gaste
 
@@ -69,6 +69,12 @@ echo "[$ANTHROPIC_BASE_URL][$ANTHROPIC_CUSTOM_HEADERS]"
 - `ollama list` precisa mostrar `gemma3:27b`.
 - O porteiro precisa terminar com "resposta: 0".
 - A terceira linha precisa mostrar só `[][]`. Se aparecer algo entre os colchetes, outra ferramenta deixou no Terminal um endereço ou cabeçalho que desviaria os pedidos da API: não comece e leve o caso para a conversa do projeto.
+
+**Antes de começar, e durante todo o ensaio:**
+- mantenha o aplicativo Ollama (Ollama.app) aberto: a porta 11434, que a fábrica usa, só funciona com ele aberto;
+- não marque o ensaio para segunda-feira de madrugada: às 3h roda a preparação do trf6, que usa o Ollama.
+
+**Se o porteiro responder 1 ("não cabe"):** outro projeto está com um modelo na memória, e o `gemma3:27b` (cerca de 22 GB) só cabe com a memória livre. Não feche nenhum aplicativo nem descarregue modelo. O `avancar` espera sozinho até 15 minutos, consultando o porteiro a cada minuto. Se a peça continuar esperando (`esperando:` no fim do `avancar`), rode `python -m fabrica avancar` de novo mais tarde: a peça continua de onde parou.
 
 **Se o modelo não aparecer ou o porteiro não responder, não comece o ensaio.** Sem o modelo local, os embargos (a peça de risco alto) ficam esperando e o ensaio não fecha. Leve o caso para a conversa do projeto.
 

@@ -13,6 +13,7 @@ Cada linha: o ponto, o valor provisório em uso e o brief onde ele aparece. Nada
 | Chave da API em `ANTHROPIC_API_KEY` | Sem chave: `ensaio` e `fichas` só gravam pedidos; `avancar` para pedindo a chave | 002, 015 |
 | `python -m fabrica preparar` na máquina, para ver `saida/preparacao/<tipo>_estrutura.md` | Rodou só na nuvem (sai sem erro) | 014 |
 | Bash 5 no Mac (`brew install bash`): o Bash 3.2 do macOS não tem o recurso que `scripts/entregar.sh` usa, e 4 testes de `test_entrega.py` falham com ele | Bash 5.3.20 instalado pelo Homebrew em 2026-11-23 | 026 |
+| ~~Caminhos do porteiro~~ | Resolvido: `/opt/homebrew/bin/python3` e `/Users/sidarta48/github/porteiro_local/bin/porteiro`, conferidos em 28/11/2026, brief 030 | 030 |
 
 ## Valores do `config/config.toml`
 

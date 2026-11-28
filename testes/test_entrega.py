@@ -145,14 +145,19 @@ def test_commita_so_o_manifesto_e_remove(tmp_path: Path) -> None:
     resultado = _entregar(repo)
 
     assert resultado.returncode == 0, resultado.stderr
-    assert _numero_de_commits(repo) == antes + 1
+    # Brief 030: o código e os documentos saem em dois commits.
+    assert _numero_de_commits(repo) == antes + 2
+    codigo = _git(repo, "log", "-1", "--format=%B", "HEAD~1").strip()
+    assert codigo == "Brief 001: entrega de teste (código)\n\nSegunda linha do texto do commit."
     mensagem = _git(repo, "log", "-1", "--format=%B").strip()
-    assert mensagem == "Brief 001: entrega de teste\n\nSegunda linha do texto do commit."
+    assert mensagem == (
+        "Brief 001: entrega de teste (documentos)\n\nSegunda linha do texto do commit."
+    )
+    alterados = _git(repo, "show", "--name-status", "--format=", "HEAD~1").split("\n")
+    assert sorted(linha for linha in alterados if linha) == ["A\tnovo.txt", "D\tantigo.txt"]
     alterados = _git(repo, "show", "--name-status", "--format=", "HEAD").split("\n")
     assert sorted(linha for linha in alterados if linha) == [
         "A\tdocs/docs/doc_001_teste_2026-11-21.md",
-        "A\tnovo.txt",
-        "D\tantigo.txt",
     ]
     assert not (repo / "antigo.txt").exists()
     assert _git(repo, "status", "--porcelain") == ""

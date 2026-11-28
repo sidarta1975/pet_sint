@@ -26,6 +26,7 @@ from fabrica.comum.formatos import (
     MODELOS_RESPOSTA,
     CausaIndisponivel,
     Chamada,
+    Ocorrencia,
     Pedido,
     Resposta,
     RespostaLocal,
@@ -37,23 +38,41 @@ from fabrica.comum.registro import Registro
 
 ENDERECO = "127.0.0.1"
 CAMINHO_CONVERSA = "/api/chat"
+# Brief 030: o digest do modelo é conferido na lista de modelos do Ollama.
+ENDERECO_TAGS = "localhost"
+CAMINHO_TAGS = "/api/tags"
 RESPOSTAS = "saida/respostas"
 PORTEIRO_CABE = 0
 PORTEIRO_ESPERE = 1
+PORTEIRO_SEM_SERVIDOR = 2
+PORTEIRO_FALHA = 3  # erro de uso ou falha do porteiro; também a saída ilegível e o tempo limite
 MOTIVO_TAMANHO = "length"
 # Brief 027: estourar o tempo é falha como qualquer outra (modelo local indisponível).
 TEMPO_LIMITE_OLLAMA_SEGUNDOS = 900
-TEMPO_LIMITE_PORTEIRO_SEGUNDOS = 60
+TEMPO_LIMITE_TAGS_SEGUNDOS = 30
 
-Executar = Callable[[Sequence[str]], int]
+Executar = Callable[[Sequence[str]], str]  # devolve a saída padrão do porteiro
 Enviar = Callable[[str, dict[str, Any]], dict[str, Any]]
+Tags = Callable[[str], dict[str, Any]]
 
 
-def _executar_processo(comando: Sequence[str]) -> int:
-    """Roda o `porteiro` e devolve o código de saída."""
+def _executar_processo(comando: Sequence[str], tempo_limite: float) -> str:
+    """Roda o `porteiro` e devolve a saída padrão; quem decide é o JSON (brief 030)."""
     return subprocess.run(
-        list(comando), capture_output=True, check=False, timeout=TEMPO_LIMITE_PORTEIRO_SEGUNDOS
-    ).returncode
+        list(comando), capture_output=True, text=True, check=False, timeout=tempo_limite
+    ).stdout
+
+
+def _consultar_tags(url: str) -> dict[str, Any]:
+    """GET na lista de modelos do Ollama local, só leitura, sem proxy (brief 030)."""
+    abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with abridor.open(url, timeout=TEMPO_LIMITE_TAGS_SEGUNDOS) as resposta:
+        dados: dict[str, Any] = json.loads(resposta.read().decode("utf-8"))
+    return dados
+
+
+def _sem_prefixo(digest: str) -> str:
+    return digest.removeprefix("sha256:")
 
 
 def _enviar_http(url: str, corpo: dict[str, Any]) -> dict[str, Any]:
@@ -99,18 +118,24 @@ class ModeloLocal:
         config: Config,
         arquivos: Arquivos,
         registro: Registro,
-        executar: Executar = _executar_processo,
+        executar: Executar | None = None,
         enviar: Enviar = _enviar_http,
         relogio: Callable[[], datetime.datetime] = _agora,
         dormir: Callable[[float], None] = time.sleep,
+        tags: Tags = _consultar_tags,
     ) -> None:
         self._local = config.geral.modelo_local
         self._arquivos = arquivos
         self._registro = registro
-        self._executar = executar
+        tempo = self._local.porteiro_tempo_limite_segundos
+        self._executar: Executar = executar or (lambda c: _executar_processo(c, tempo))
         self._enviar = enviar
         self._relogio = relogio
         self._dormir = dormir
+        self._tags = tags
+        # Brief 030: o porteiro e o digest são conferidos uma vez por comando da fábrica.
+        self._porteiro: ResultadoPorteiro | None = None
+        self._modelo_conferido: bool | None = None
 
     @property
     def etiqueta(self) -> str | None:
@@ -122,23 +147,110 @@ class ModeloLocal:
 
     # --- porteiro -----------------------------------------------------------
 
-    def _comando_porteiro(self, modelo: str) -> list[str]:
-        return ["porteiro", "cabe", modelo, "--porta", str(self._local.porta), "--json"]
+    def nova_consulta(self) -> None:
+        """Esquece a consulta do comando anterior: o próximo uso consulta de novo."""
+        self._porteiro = None
+        self._modelo_conferido = None
 
-    def consultar_porteiro(self, modelo: str) -> ResultadoPorteiro:
+    def _comando_porteiro(self, modelo: str) -> list[str]:
+        local = self._local
+        return [
+            local.porteiro_python,
+            local.porteiro_caminho,
+            "cabe",
+            modelo,
+            "--porta",
+            str(local.porta),
+            "--json",
+        ]
+
+    def _ocorrencia(self, causa: str, detalhe: str, rodada: str | None, peca: str | None) -> None:
+        self._registro.ocorrencia(
+            Ocorrencia(
+                tipo="pausa",
+                causa=causa,
+                inicio=self._relogio(),
+                fim=None,
+                peca=peca,
+                rodada=rodada,
+                detalhe=detalhe,
+            )
+        )
+
+    def _codigo_do_porteiro(self, modelo: str) -> tuple[int, str]:
+        """O `codigo_de_saida` do JSON e a razão; tudo que não é resposta legível vale 3."""
+        try:
+            saida = self._executar(self._comando_porteiro(modelo))
+        except Exception as erro:  # ausente, com erro ou passou do tempo limite
+            return PORTEIRO_FALHA, f"o porteiro não respondeu ({type(erro).__name__})"
+        try:
+            lido = json.loads(saida)
+        except (TypeError, ValueError):
+            return PORTEIRO_FALHA, "a saída do porteiro não é JSON"
+        codigo = lido.get("codigo_de_saida") if isinstance(lido, dict) else None
+        if type(codigo) is not int:
+            return PORTEIRO_FALHA, "a resposta do porteiro não tem codigo_de_saida inteiro"
+        if codigo not in (PORTEIRO_CABE, PORTEIRO_ESPERE, PORTEIRO_SEM_SERVIDOR):
+            codigo = PORTEIRO_FALHA
+        return codigo, str(lido.get("razao") or "")
+
+    def consultar_porteiro(
+        self, modelo: str, rodada: str | None = None, peca: str | None = None
+    ) -> ResultadoPorteiro:
+        """Uma consulta por comando: o resultado fica guardado até `nova_consulta`."""
+        if self._porteiro is None:
+            self._porteiro = self._consultar(modelo, rodada, peca)
+        return self._porteiro
+
+    def _consultar(self, modelo: str, rodada: str | None, peca: str | None) -> ResultadoPorteiro:
         intervalo = self._local.porteiro_intervalo_segundos
         novas = (self._local.porteiro_espera_maxima_minutos * 60) // intervalo
         for tentativa in range(novas + 1):
-            try:
-                codigo = self._executar(self._comando_porteiro(modelo))
-            except Exception:  # comando ausente ou com erro
-                return ResultadoPorteiro("indisponivel", "porteiro")
+            codigo, razao = self._codigo_do_porteiro(modelo)
             if codigo == PORTEIRO_CABE:
                 return ResultadoPorteiro("rodou" if tentativa == 0 else "esperou_e_rodou", None)
-            if codigo != PORTEIRO_ESPERE or tentativa == novas:
-                return ResultadoPorteiro("indisponivel", "porteiro")
-            self._dormir(intervalo)
+            if codigo == PORTEIRO_ESPERE and tentativa < novas:
+                self._dormir(intervalo)
+                continue
+            if codigo == PORTEIRO_FALHA:
+                self._ocorrencia("porteiro", f"porteiro respondeu 3: {razao}", rodada, peca)
+            return ResultadoPorteiro("indisponivel", "porteiro")
         raise AssertionError("inalcançável")
+
+    def _confere_o_digest(self, rodada: str | None, peca: str | None) -> bool:
+        """O digest do modelo no Ollama é o do config.toml? Uma vez por comando."""
+        if self._modelo_conferido is not None:
+            return self._modelo_conferido
+        local = self._local
+        esperado = _sem_prefixo(local.digest or "")
+        url = f"http://{ENDERECO_TAGS}:{local.porta}{CAMINHO_TAGS}"
+        detalhe: str | None = None
+        try:
+            modelos = self._tags(url).get("models") or []
+            achado = next(
+                (
+                    m
+                    for m in modelos
+                    if isinstance(m, dict) and m.get("name") == local.etiqueta_completa
+                ),
+                None,
+            )
+            if achado is None:
+                detalhe = f"modelo local não encontrado: {local.etiqueta_completa} fora de {url}"
+            elif _sem_prefixo(str(achado.get("digest") or "")) != esperado:
+                detalhe = (
+                    "digest do modelo local diferente do config.toml: "
+                    f"Ollama {achado.get('digest')}, config.toml {local.digest}"
+                )
+        except Exception as erro:
+            detalhe = (
+                f"modelo local não encontrado: a consulta a {url} falhou ({type(erro).__name__}); "
+                f"config.toml {local.digest}"
+            )
+        if detalhe is not None:
+            self._ocorrencia("falha", detalhe, rodada, peca)
+        self._modelo_conferido = detalhe is None
+        return self._modelo_conferido
 
     # --- contexto -----------------------------------------------------------
 
@@ -161,9 +273,11 @@ class ModeloLocal:
         etiqueta = self._local.etiqueta_completa
         if not self.disponivel_na_configuracao() or etiqueta is None:
             return Resultado("indisponivel", "falha", None, None, fracao, 0.0, None)
-        porteiro = self.consultar_porteiro(etiqueta)
+        porteiro = self.consultar_porteiro(etiqueta, pedido.rodada, pedido.peca)
         if porteiro.resultado == "indisponivel":
             return Resultado("indisponivel", porteiro.causa, None, None, fracao, 0.0, None)
+        if not self._confere_o_digest(pedido.rodada, pedido.peca):
+            return Resultado("indisponivel", "falha", None, None, fracao, 0.0, None)
         if estimativa > self._local.num_ctx:
             return Resultado("indisponivel", "contexto", None, None, fracao, 0.0, None)
         corpo: dict[str, Any] = {
