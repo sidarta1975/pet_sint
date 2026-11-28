@@ -1,5 +1,5 @@
 {
-  "versao": "2026-11-21-proposta-1",
+  "versao": "2026-11-28-conferida-1",
   "diplomas": [
     {
       "id": "cpc",
@@ -76,8 +76,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art292",
@@ -90,8 +90,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art300",
@@ -104,8 +104,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art319",
@@ -119,8 +119,8 @@
         "peticao_inicial_jec",
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art320",
@@ -133,8 +133,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art321",
@@ -147,8 +147,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art330_p1",
@@ -159,8 +159,8 @@
       "funcao": "definicao",
       "texto_vigente": "Considera-se inepta a petição inicial quando: I - lhe faltar pedido ou causa de pedir; II - o pedido for indeterminado, ressalvadas as hipóteses legais em que se permite o pedido genérico; III - da narração dos fatos não decorrer logicamente a conclusão; IV - contiver pedidos incompatíveis entre si.",
       "tipos": [],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art64",
@@ -171,8 +171,8 @@
       "funcao": "requisito",
       "texto_vigente": "A incompetência, absoluta ou relativa, será alegada como questão preliminar de contestação.",
       "tipos": [],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art183",
@@ -183,8 +183,8 @@
       "funcao": "prazo",
       "texto_vigente": "A União, os Estados, o Distrito Federal, os Municípios e suas respectivas autarquias e fundações de direito público gozarão de prazo em dobro para todas as suas manifestações processuais, cuja contagem terá início a partir da intimação pessoal.",
       "tipos": [],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art218_p3",
@@ -197,8 +197,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art219",
@@ -212,8 +212,8 @@
         "embargos_declaracao",
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art224",
@@ -227,8 +227,8 @@
         "embargos_declaracao",
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art231",
@@ -241,8 +241,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art246",
@@ -255,8 +255,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art247",
@@ -269,8 +269,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art248",
@@ -283,8 +283,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art249",
@@ -297,8 +297,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art489",
@@ -311,8 +311,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art489_p1",
@@ -325,8 +325,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art494",
@@ -339,8 +339,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art1022",
@@ -353,8 +353,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art1022_pu",
@@ -367,8 +367,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art1023",
@@ -381,8 +381,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art1023_p2",
@@ -395,8 +395,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art1024",
@@ -409,8 +409,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cpc_art1026",
@@ -423,8 +423,8 @@
       "tipos": [
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art2",
@@ -438,8 +438,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art3",
@@ -453,8 +453,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art6",
@@ -468,8 +468,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art14",
@@ -483,8 +483,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art14_p3",
@@ -498,8 +498,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art18",
@@ -508,13 +508,13 @@
       "paragrafo": "caput",
       "assunto": "responsabilidade do fornecedor",
       "funcao": "consequencia",
-      "texto_vigente": "Os fornecedores de produtos de consumo duráveis ou não duráveis respondem solidariamente pelos vícios de qualidade ou quantidade que os tornem impróprios ou inadequados ao consumo a que se destinam ou lhes diminuam o valor, assim como por aqueles decorrentes da disparidade, com as indicações constantes do recipiente, da embalagem, rotulagem ou mensagem publicitária, respeitadas as variações decorrentes de sua natureza, podendo o consumidor exigir a substituição das partes viciadas.",
+      "texto_vigente": "Os fornecedores de produtos de consumo duráveis ou não duráveis respondem solidariamente pelos vícios de qualidade ou quantidade que os tornem impróprios ou inadequados ao consumo a que se destinam ou lhes diminuam o valor, assim como por aqueles decorrentes da disparidade, com a indicações constantes do recipiente, da embalagem, rotulagem ou mensagem publicitária, respeitadas as variações decorrentes de sua natureza, podendo o consumidor exigir a substituição das partes viciadas.",
       "tipos": [
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art18_p1",
@@ -528,8 +528,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art42",
@@ -543,8 +543,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art42_pu",
@@ -558,8 +558,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art43",
@@ -573,8 +573,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cdc_art43_p2",
@@ -588,8 +588,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cc_art186",
@@ -603,8 +603,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cc_art187",
@@ -618,8 +618,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cc_art927",
@@ -633,8 +633,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cc_art944",
@@ -648,8 +648,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cc_art734",
@@ -663,8 +663,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "cc_art737",
@@ -678,8 +678,8 @@
         "peticao_inicial_jec",
         "embargos_declaracao"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art3",
@@ -692,8 +692,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art3_p2",
@@ -706,8 +706,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art3_p3",
@@ -720,8 +720,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art8",
@@ -734,8 +734,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art8_p1",
@@ -748,8 +748,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art9",
@@ -762,8 +762,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art14",
@@ -776,8 +776,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art14_p1",
@@ -790,8 +790,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art18",
@@ -800,12 +800,12 @@
       "paragrafo": "caput",
       "assunto": "citação no juizado",
       "funcao": "requisito",
-      "texto_vigente": "A citação far-se-á: I - por correspondência, com aviso de recebimento em mão própria; II - tratando-se de pessoa jurídica ou firma individual, mediante entrega ao encarregado da recepção, que será obrigatoriamente identificado; III - sempre que necessário, por oficial de justiça, independentemente de mandado ou carta precatória.",
+      "texto_vigente": "A citação far-se-á: I - por correspondência, com aviso de recebimento em mão própria; II - tratando-se de pessoa jurídica ou firma individual, mediante entrega ao encarregado da recepção, que será obrigatoriamente identificado; III - sendo necessário, por oficial de justiça, independentemente de mandado ou carta precatória.",
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art18_p2",
@@ -819,8 +819,8 @@
         "peticao_inicial_jec",
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art19",
@@ -833,8 +833,8 @@
       "tipos": [
         "manifestacao_ar_negativo"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art48",
@@ -845,8 +845,8 @@
       "funcao": "requisito",
       "texto_vigente": "Caberão embargos de declaração contra sentença ou acórdão nos casos previstos no Código de Processo Civil.",
       "tipos": [],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     },
     {
       "id": "lei_9099_1995_art55",
@@ -859,8 +859,8 @@
       "tipos": [
         "peticao_inicial_jec"
       ],
-      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm (a conferir na fonte)",
-      "data_conferencia": "2026-11-21"
+      "fonte": "https://www.planalto.gov.br/ccivil_03/leis/l9099.htm",
+      "data_conferencia": "2026-11-28"
     }
   ]
 }

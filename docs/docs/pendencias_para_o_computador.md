@@ -28,7 +28,7 @@ Cada linha: o ponto, o valor provisório em uso e o brief onde ele aparece. Nada
 
 | Ponto | Provisório em uso | Brief |
 |---|---|---|
-| Conferir os 56 textos de lei da tabela de normas na fonte oficial (o Planalto não abriu da nuvem) | Textos de memória, marcados "a conferir na fonte" | 014 |
+| ~~Conferir os 56 textos de lei da tabela de normas na fonte oficial (o Planalto não abriu da nuvem)~~ | Resolvido em 2026-11-28, pelo navegador do Mac: 54 conferem; 2 corrigidos | 014, 028 |
 | Aprovar cada arquivo de `dados/` pelo roteiro do relatório do 014 | Aprovação antecipada ("Aprovo pode seguir até o fim de todos os briefs sem mais aprovação futuras") | 014 |
 | ~~Faixas de CEP das 12 cidades~~ | Dispensado pelo responsável em 2026-11-28: irrelevante para gerar petições sintéticas; os valores atuais ficam | 014, 027 |
 | ~~Carnaval, Sexta-feira da Paixão e Corpus Christi como feriado~~ | Dispensado pelo responsável em 2026-11-28: as datas são irrelevantes para gerar petições sintéticas; fica fora da lista | 014, 027 |
