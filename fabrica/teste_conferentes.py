@@ -20,7 +20,7 @@ nome da cópia.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -238,13 +238,15 @@ def terminada(ref: RefPeca, servicos: Servicos) -> bool:
     return estado.veredito(ref, arquivos) is not None or estado.destino(ref, arquivos) is not None
 
 
-def coletar(etapas: Sequence[Any], servicos: Servicos) -> estado.ResumoAvanco:
+def coletar(
+    etapas: Sequence[Any], servicos: Servicos, avisar: Callable[[str], None] | None = None
+) -> estado.ResumoAvanco:
     """A parte do `avancar` que leva as peças do teste, em modo de teste."""
     teste = servicos_do_teste(servicos)
     refs = [r for r in refs_do_teste(None, servicos) if not terminada(r, teste)]
     if not refs:
         return estado.ResumoAvanco()
-    return estado.avancar(etapas, teste, refs)
+    return estado.avancar(etapas, teste, refs, avisar)
 
 
 # ---------------------------------------------------------------------------

@@ -182,7 +182,11 @@ def test_esforco_teto_e_formato_da_tarefa(raiz: Path) -> None:
     assert enviado["max_tokens"] == 8000
     assert enviado["output_config"] == {
         "effort": "low",
-        "format": {"type": "json_schema", "schema": esquema_resposta(Extracao)},
+        # Brief 027: o esquema vai ajustado pelo SDK ao que a API aceita.
+        "format": {
+            "type": "json_schema",
+            "schema": anthropic.transform_schema(esquema_resposta(Extracao)),
+        },
     }
 
 

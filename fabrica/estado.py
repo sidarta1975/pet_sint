@@ -151,6 +151,8 @@ class ResumoAvanco:
     parada: str | None = None
     alerta_de_gasto: bool = False
     esperando: list[str] = field(default_factory=list)
+    # Brief 027: as rodadas puladas porque um arquivo congelado mudou desde a abertura.
+    rodadas_paradas: list[str] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -314,7 +316,8 @@ def _gravar_t2(caminho: str, servicos: Servicos) -> str:
         update={"nome": nome, "tentativa": TENTATIVA_MAXIMA, "criado_em": servicos.relogio()}
     )
     destino_t2 = f"{PEDIDOS}/{nome}.json"
-    servicos.arquivos.gravar_json(destino_t2, novo)
+    if not servicos.arquivos.existe(destino_t2):  # brief 027: interrupção antes do marcador
+        servicos.arquivos.gravar_json(destino_t2, novo)
     return destino_t2
 
 
@@ -377,7 +380,9 @@ def dentro_da_janela(agora: datetime.datetime, servicos: Servicos) -> bool:
     """A janela é lida do config.toml a cada avancar, no horário local da máquina."""
     janela = servicos.config.geral.janela_local
     hora = agora.astimezone().time().replace(tzinfo=None)
-    if janela.inicio <= janela.fim:
+    if janela.inicio == janela.fim:
+        return True  # brief 027: início igual ao fim vale como 24 horas
+    if janela.inicio < janela.fim:
         return janela.inicio <= hora < janela.fim
     return hora >= janela.inicio or hora < janela.fim
 
@@ -494,21 +499,29 @@ def _executar(passo: Ponto, etapas: Sequence[Etapa], servicos: Servicos) -> Pass
 
 
 def avancar(
-    etapas: Sequence[Etapa], servicos: Servicos, pecas: Sequence[RefPeca] | None = None
+    etapas: Sequence[Etapa],
+    servicos: Servicos,
+    pecas: Sequence[RefPeca] | None = None,
+    avisar: Callable[[str], None] | None = None,
 ) -> ResumoAvanco:
-    """Leva cada peça ao próximo passo possível. Pode ser repetido a qualquer momento."""
+    """Leva cada peça ao próximo passo possível. Pode ser repetido a qualquer momento.
+    Brief 027: a rodada cujo congelamento falha é pulada, e as outras seguem; `avisar`
+    recebe uma linha por passo."""
     resumo = ResumoAvanco()
     congelamento = Congelamento(servicos.arquivos, servicos.registro, servicos.relogio)
     lista = list(pecas) if pecas is not None else descobrir_pecas(servicos.arquivos)
     for peca in lista:
-        while True:
+        while peca.rodada not in resumo.rodadas_paradas:
             atual = ponto(peca, etapas, servicos)
             if atual.acao in FINAIS:
                 break
             conferido = congelamento.conferir(peca.rodada, peca=atual.peca.nome_versao)
             if conferido.parar:
                 resumo.parada = "congelamento"
-                return resumo
+                resumo.rodadas_paradas.append(peca.rodada)
+                break
+            if avisar is not None:
+                avisar(f"passo: {atual.peca.nome_versao} — {atual.etapa or atual.acao}")
             resultado = _executar(atual, etapas, servicos)
             resumo.passos += 1
             if resultado == "corte":

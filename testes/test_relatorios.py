@@ -518,6 +518,7 @@ def test_intervencao_tipos_e_fichas_reprovadas(sint: Ambiente) -> None:
 
 def test_relatorio_do_ensaio_com_o_aviso(sint: Ambiente) -> None:
     rodadas(sint, "e01")
+    resultado_do_teste(sint, "e01")  # brief 027: o relatório do ensaio exige o teste
     for tipo in TIPOS:
         peca = f"e01_{tipo}_001"
         pedido_de_ficha(sint, peca)

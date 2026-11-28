@@ -755,6 +755,14 @@ def descartar_e_trocar(
     return None
 
 
+# Brief 027: a redação da primeira versão fora do formato duas vezes também troca a
+# ficha (ARQUITETURA §5.12.8), pela mesma regra.
+CAUSAS_DA_TROCA = {
+    estado.FICHA_FALHOU: "resposta fora do formato duas vezes",
+    estado.FICHA_NOVA_NA_CASA: "redação fora do formato duas vezes",
+}
+
+
 def repor_falhas_de_formato(servicos: Servicos) -> list[str]:
     """Fichas que o condutor encerrou por formato (ARQUITETURA §5.12.8) seguem a regra
     da ficha que falha: descarte e ficha nova na casa. Repetir não troca de novo."""
@@ -762,7 +770,8 @@ def repor_falhas_de_formato(servicos: Servicos) -> list[str]:
     novas: list[str] = []
     ctx: Contexto | None = None
     for caminho in arquivos.listar(CONDUCAO, "*_v1_destino.txt"):
-        if arquivos.ler_texto(caminho).strip() != estado.FICHA_FALHOU:
+        destino = arquivos.ler_texto(caminho).strip()
+        if destino not in CAUSAS_DA_TROCA:
             continue
         peca = caminho.rsplit("/", 1)[-1].removesuffix("_v1_destino.txt")
         if arquivos.existe(f"{PASTA}/{peca}_descartada.json"):
@@ -771,7 +780,7 @@ def repor_falhas_de_formato(servicos: Servicos) -> list[str]:
             continue
         ctx = ctx or carregar_contexto(arquivos, servicos.config)
         base = arquivos.ler_json(_caminho_base(peca), BaseFicha)
-        nova = descartar_e_trocar(servicos, ctx, base, "resposta fora do formato duas vezes")
+        nova = descartar_e_trocar(servicos, ctx, base, CAUSAS_DA_TROCA[destino])
         if nova:
             novas.append(nova)
     return novas
@@ -852,7 +861,8 @@ class EtapaRetorno:
             }
         )
         caminho = f"{PEDIDOS}/{nome}.json"
-        arquivos.gravar_json(caminho, novo)
+        if not arquivos.existe(caminho):  # brief 027: interrupção antes do marcador
+            arquivos.gravar_json(caminho, novo)
         return caminho
 
     def receber(self, peca: RefPeca, resposta: Any, servicos: Servicos) -> str | None:
@@ -879,9 +889,18 @@ def _sorteada() -> int:
     return random.SystemRandom().randrange(1, 10**9)
 
 
-def abrir_ensaio(servicos: Servicos, semente: int | None) -> tuple[str, list[str]]:
-    """Abre a rodada eNN seguinte e grava uma base e um pedido por tipo."""
+def abrir_ensaio(
+    servicos: Servicos, semente: int | None, novo: bool = False
+) -> tuple[str, list[str]]:
+    """Abre a rodada eNN seguinte e grava uma base e um pedido por tipo. Com um ensaio
+    não aprovado, só abre outro com `novo` (brief 027)."""
     arquivos = servicos.arquivos
+    abertos = [r.id for r in _rodadas(arquivos) if r.id.startswith("e") and not r.ensaio_aprovado]
+    if abertos and not novo:
+        raise ErroFichas(
+            f"o ensaio {abertos[-1]} ainda não foi aprovado; para abrir outro de propósito, "
+            "use `python -m fabrica ensaio --novo`"
+        )
     ctx = carregar_contexto(arquivos, servicos.config)
     semente = semente if semente is not None else _sorteada()
     combinacoes = []

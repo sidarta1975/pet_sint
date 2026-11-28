@@ -392,7 +392,9 @@ def test_etapas_do_teste_sao_as_da_conferencia_e_o_avancar_as_leva(
     assert sint.executar("testar", "--rodada", R) == 0
     chamadas: list[tuple[Any, bool, list[RefPeca] | None]] = []
 
-    def falso(etapas: Any, servicos: Any, pecas: Any = None) -> estado.ResumoAvanco:
+    def falso(
+        etapas: Any, servicos: Any, pecas: Any = None, avisar: Any = None
+    ) -> estado.ResumoAvanco:
         chamadas.append((etapas, servicos.modo_teste, pecas))
         return estado.ResumoAvanco()
 

@@ -11,7 +11,15 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, RootModel, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    RootModel,
+    model_validator,
+)
 
 
 class Modelo(BaseModel):
@@ -193,7 +201,18 @@ ROTULO_POR_NOME: dict[str, str] = {
 NOME_POR_ROTULO: dict[str, str] = {rotulo: nome for nome, rotulo in ROTULO_POR_NOME.items()}
 
 Centavos = Annotated[int, Field(ge=0)]
-DataParcial = Annotated[str, Field(pattern=r"^\d{4}-\d{2}(-\d{2})?$")]
+
+
+def _data_real(texto: str) -> str:
+    """Brief 027: a data completa precisa existir no calendário; o mês, de 01 a 12."""
+    if len(texto) == 10:
+        datetime.date.fromisoformat(texto)
+    elif not 1 <= int(texto[5:7]) <= 12:
+        raise ValueError(f"mês inexistente: {texto}")
+    return texto
+
+
+DataParcial = Annotated[str, Field(pattern=r"^\d{4}-\d{2}(-\d{2})?$"), AfterValidator(_data_real)]
 Nota = Annotated[int, Field(ge=1, le=5)]
 
 

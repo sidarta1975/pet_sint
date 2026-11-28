@@ -321,7 +321,9 @@ def _reservados(raiz: Path, prep: Preparacao) -> ReaisReservados | None:
 
 
 def preparar(arquivos: Arquivos, config: Config, semente: int = SEMENTE_DE_PROVA) -> Preparacao:
-    """Valida `dados/`, grava as estruturas e o resumo; nenhuma chamada a modelo."""
+    """Valida `dados/`, grava as estruturas e o resumo; nenhuma chamada a modelo.
+    Refaz `saida/preparacao/` a cada execução (brief 027)."""
+    arquivos.limpar_preparacao()
     prep = Preparacao()
     lidos: dict[str, Any] = {}
     for relativo, modelo in ARQUIVOS_FIXOS.items():

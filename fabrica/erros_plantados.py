@@ -19,7 +19,7 @@ import json
 import random
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Literal
@@ -613,6 +613,8 @@ def pecas_base(rodada: str, servicos: Servicos) -> list[RefPeca]:
     ids = sorted(c.removeprefix("saida/rascunhos/").removesuffix("_v1.md") for c in lidas)
     if not rodada.startswith("e"):
         ids = [p for p in ids if _boa(p, servicos)]
+    # Brief 027: a peça sem a extração da primeira versão não recebe cópia.
+    ids = [p for p in ids if servicos.arquivos.existe(f"saida/conferencias/{p}_v1_extracao.json")]
     return [_ref(rodada, p) for p in ids]
 
 
@@ -1465,12 +1467,14 @@ def refs_do_banco(servicos: Servicos) -> list[RefPeca]:
     return sorted(ref_banco(n) for n in nomes)
 
 
-def coletar_banco(servicos: Servicos) -> estado.ResumoAvanco:
+def coletar_banco(
+    servicos: Servicos, avisar: Callable[[str], None] | None = None
+) -> estado.ResumoAvanco:
     """A parte do `avancar` que leva as cópias do banco pelas quatro etapas."""
     refs = refs_do_banco(servicos)
     if not refs:
         return estado.ResumoAvanco()
-    return estado.avancar(etapas_do_banco(), servicos, refs)
+    return estado.avancar(etapas_do_banco(), servicos, refs, avisar)
 
 
 # --- as amostras ------------------------------------------------------------------

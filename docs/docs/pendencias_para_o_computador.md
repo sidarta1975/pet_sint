@@ -20,7 +20,7 @@ Cada linha: o ponto, o valor provisório em uso e o brief onde ele aparece. Nada
 |---|---|---|
 | ~~`modelo_local.etiqueta_completa` e `modelo_local.digest` do `gemma3:27b`~~ | Resolvido em 2026-11-23: `gemma3:27b`, digest `6be2e2ba…eefe7d` | 002, 026 |
 | ~~Janela da conferência local (`janela_local.inicio` e `fim`)~~ | Resolvido em 2026-11-23: 24 horas, escrita como 00:00 às 23:59 | 002, 026 |
-| Janela de 24 horas: a regra de `estado.py` trata início igual ao fim como janela vazia | 00:00 às 23:59; fica de fora só o último minuto do dia | 026 |
+| ~~Janela de 24 horas: a regra de `estado.py` trata início igual ao fim como janela vazia~~ | Resolvido em 2026-11-28: início igual ao fim vale como 24 horas | 026, 027 |
 | Data da conferência da lista de DDDs inexistentes | 2026-11-21 | 002 |
 | Quantidade de peças por tipo | 10 | 002 |
 
@@ -30,8 +30,8 @@ Cada linha: o ponto, o valor provisório em uso e o brief onde ele aparece. Nada
 |---|---|---|
 | Conferir os 56 textos de lei da tabela de normas na fonte oficial (o Planalto não abriu da nuvem) | Textos de memória, marcados "a conferir na fonte" | 014 |
 | Aprovar cada arquivo de `dados/` pelo roteiro do relatório do 014 | Aprovação antecipada ("Aprovo pode seguir até o fim de todos os briefs sem mais aprovação futuras") | 014 |
-| Faixas de CEP das 12 cidades | De memória, a conferir | 014 |
-| Carnaval, Sexta-feira da Paixão e Corpus Christi como feriado | Fora da lista (não são feriado nacional por lei federal) | 014 |
+| ~~Faixas de CEP das 12 cidades~~ | Dispensado pelo responsável em 2026-11-28: irrelevante para gerar petições sintéticas; os valores atuais ficam | 014, 027 |
+| ~~Carnaval, Sexta-feira da Paixão e Corpus Christi como feriado~~ | Dispensado pelo responsável em 2026-11-28: as datas são irrelevantes para gerar petições sintéticas; fica fora da lista | 014, 027 |
 | Dias de eleição (4 e 25 de outubro de 2026) como feriado | Dentro da lista | 014 |
 | Recesso do art. 220 do CPC (20/12 a 20/01) | A contagem de prazo não o trata; as datas do MVP ficam até agosto para o ajuizamento | 014 |
 | Itens de conferência por tipo em `tipos.json` | Os que o relatório do 014 lista (item 3 das pendências) | 014 |

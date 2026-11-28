@@ -927,6 +927,14 @@ def gerar(rodada: str, servicos: Servicos) -> tuple[str, bool]:
     destino = caminho_relatorio(rodada)
     if servicos.arquivos.existe(destino):
         return destino, False
+    teste = teste_conferentes.caminho_relatorio(rodada)
+    if rodada.startswith("e") and not servicos.arquivos.existe(teste):
+        # Brief 027: o relatório do ensaio nunca é regravado; sem o resultado do teste
+        # dos conferentes, ele sairia incompleto para sempre.
+        raise ErroRelatorio(
+            f"falta o resultado do teste dos conferentes ({teste}): rode "
+            f"`testar --rodada {rodada}` até ele mostrar o resultado, e depois o relatório"
+        )
     servicos.arquivos.gravar_texto(destino, montar(ler(rodada, servicos), servicos))
     return destino, True
 

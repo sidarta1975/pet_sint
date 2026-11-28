@@ -12,7 +12,7 @@ Uma peça de cada tipo (petição inicial, embargos de declaração e manifesta�
 
 O ensaio **não mede nada**. O que importa é que tudo chegue ao fim no formato certo. A qualidade das peças não conta.
 
-Se o ensaio falhar, nada se perde: o defeito vira um brief de correção e depois se faz um ensaio novo (`e02`).
+Se o ensaio falhar, nada se perde: o defeito vira um brief de correção e depois se faz um ensaio novo (`e02`), aberto de propósito com `python -m fabrica ensaio --novo`.
 
 ---
 
@@ -29,7 +29,7 @@ Confira cada item. Se algum faltar, não comece.
 | Verificação completa verde no Mac | `scripts/verificar.sh` termina com "1180 passed" | Pronto; rodar de novo depois do passo 1.1 |
 | Chave da API | `echo ${ANTHROPIC_API_KEY:0:7}` mostra "sk-ant-" | A fazer |
 | Identificação do modelo local e janela de 24 horas no `config.toml` | Já gravadas no repositório (brief 026) | Pronto |
-| Textos de lei e faixas de CEP conferidos na fonte | Pendência do brief 014 | A fazer; recomendado antes do ensaio, porque mudar `dados/` depois dele obriga a um ensaio novo |
+| Textos de lei conferidos na fonte | Pendência do brief 014 | A fazer, antes do ensaio, porque mudar `dados/` depois dele obriga a um ensaio novo. O CEP e os feriados foram dispensados (2026-11-28) |
 
 ### 1.1 Atualizar o repositório
 
@@ -63,10 +63,12 @@ O resultado deve ser "1180 passed" ou mais, e nenhuma falha.
 ```
 ollama list
 porteiro cabe gemma3:27b --porta 11434 --json; echo "resposta: $?"
+echo "[$ANTHROPIC_BASE_URL][$ANTHROPIC_CUSTOM_HEADERS]"
 ```
 
 - `ollama list` precisa mostrar `gemma3:27b`.
 - O porteiro precisa terminar com "resposta: 0".
+- A terceira linha precisa mostrar só `[][]`. Se aparecer algo entre os colchetes, outra ferramenta deixou no Terminal um endereço ou cabeçalho que desviaria os pedidos da API: não comece e leve o caso para a conversa do projeto.
 
 **Se o modelo não aparecer ou o porteiro não responder, não comece o ensaio.** Sem o modelo local, os embargos (a peça de risco alto) ficam esperando e o ensaio não fecha. Leve o caso para a conversa do projeto.
 
@@ -74,24 +76,26 @@ porteiro cabe gemma3:27b --porta 11434 --json; echo "resposta: $?"
 
 ## 2. Os comandos, na ordem
 
-Rode **um comando por vez, num Terminal só**. Dois comandos da fábrica ao mesmo tempo podem pedir o mesmo passo duas vezes.
+Rode **um comando por vez, num Terminal só**. Se um segundo comando for disparado enquanto outro roda, a fábrica recusa com "outro comando da fábrica está rodando": espere o primeiro terminar.
+
+O `avancar` escreve uma linha `passo: <peça> — <etapa>` a cada passo, para se ver que ele está trabalhando. Um passo de redação ou de conferência local pode levar alguns minutos.
 
 Todo comando pode ser interrompido com Control+C, e isso é seguro: o estado está todo nos arquivos, e o mesmo comando, rodado de novo, continua de onde parou.
 
 | # | Comando | O que faz | O que esperar |
 |---|---|---|---|
-| 1 | `python -m fabrica preparar` | Confere todos os dados e monta a estrutura de cada tipo. Não gasta nada | Termina sem erro e grava `saida/preparacao/`. Se precisar rodá-lo de novo, apague antes a pasta com `rm -rf saida/preparacao`, porque ele não sobrescreve (defeito conhecido) |
-| 2 | `python -m fabrica ensaio` | Abre o ensaio `e01` e grava a impressão digital do código e dos dados | Mostra a rodada `e01` aberta e os três pedidos de ficha |
+| 1 | `python -m fabrica preparar` | Confere todos os dados e monta a estrutura de cada tipo. Não gasta nada | Termina sem erro e grava `saida/preparacao/`. Pode ser rodado de novo, quantas vezes quiser |
+| 2 | `python -m fabrica ensaio` | Abre o ensaio `e01` e grava a impressão digital do código e dos dados | Mostra a rodada `e01` aberta e os três pedidos de ficha. Rodado de novo por engano, recusa: o ensaio aberto não se duplica |
 | 3 | `python -m fabrica avancar` | Leva cada peça ao próximo passo: ficha, redação, conferência e refação | Começa a gastar API. Termina com a linha `avancar: N passo(s).` **Repita até aparecer `avancar: 0 passo(s).`** |
-| 4 | `python -m fabrica revisar` | Mostra os três cartões do ensaio | Veja a seção 3 abaixo |
+| 4 | `python -m fabrica revisar` | Mostra um cartão do ensaio por vez | **Repita até aparecer `Nenhum cartão pendente.`** Veja a seção 3 abaixo |
 | 5 | `python -m fabrica erros --rodada e01` | Cria as cópias com erro das três peças | Grava a cópia por programa e os pedidos das cópias do Opus |
 | 6 | `python -m fabrica avancar`, e depois `python -m fabrica erros --rodada e01` de novo | Coleta as cópias e a verificação, e sorteia as amostras | Repita os dois, nessa ordem, até o `erros` mostrar a linha `erros: amostras sorteadas em ...` |
-| 7 | `python -m fabrica revisar` | Mostra as amostras reduzidas de cópias | Veja a seção 3 abaixo |
+| 7 | `python -m fabrica revisar` | Mostra as amostras reduzidas de cópias, uma por vez | **Repita até aparecer `Nenhum cartão pendente.`** Veja a seção 3 abaixo |
 | 8 | `python -m fabrica testar --rodada e01` | Fecha o banco de cópias e registra o teste dos conferentes | Diz quantas conferências faltam |
 | 9 | `python -m fabrica avancar` | Leva as cópias e as peças pela conferência, às cegas | Repita até aparecer `avancar: 0 passo(s).` |
-| 10 | `python -m fabrica testar --rodada e01` | Calcula o resultado do teste | Grava o resultado em `saida/relatorios/` |
+| 10 | `python -m fabrica testar --rodada e01` | Calcula o resultado do teste | Mostra `testar: resultado em ...`. Se disser que faltam conferências, volte ao passo 9 |
 | 11 | `python -m fabrica publicar --rodada e01` | Monta o pacote das três peças | Grava `.md`, `.json` e `.docx` em `saida/pacotes/ensaio_e01/` |
-| 12 | `python -m fabrica relatorio --rodada e01` | Escreve o relatório do ensaio | Grava `saida/relatorios/relatorio_e01.md`, com o aviso "ensaio: sem valor de medida" |
+| 12 | `python -m fabrica relatorio --rodada e01` | Escreve o relatório do ensaio | Grava `saida/relatorios/relatorio_e01.md`, com o aviso "ensaio: sem valor de medida". Só depois do passo 10 mostrar o resultado: antes disso, o programa recusa |
 | 13 | `python -m fabrica ensaio --fechar e01` | Aplica a regra de passa ou para | Diz "aprovado" ou lista cada motivo da reprovação |
 
 Se o `avancar` mostrar uma linha `esperando: ...`, alguma peça espera uma resposta sua num cartão ou o modelo local: siga para o passo seguinte do roteiro.
@@ -127,6 +131,10 @@ Qualquer uma dessas coisas invalida o ensaio.
 5. Ative o ambiente de novo (`cd ~/github/pet_sint` e `source .venv/bin/activate`) e rode `python -m fabrica avancar`. A peça continua de onde parou.
 
 O reinício não zera a contagem dos 7 dias de espera, que corre desde a primeira queda naquela peça. Se o modelo não voltar, pare e leve o caso para a conversa do projeto.
+
+### 4.2 Se o modelo local responder errado duas vezes nos embargos
+
+Se o `avancar` passar a mostrar sempre `esperando:` com a peça dos embargos, com o modelo local funcionando, ele respondeu fora do formato duas vezes. Esse ensaio acabou: pare e leve o caso para a conversa do projeto. Não adianta repetir o `avancar`.
 
 ## 5. Custo e limites
 

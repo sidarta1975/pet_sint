@@ -44,6 +44,10 @@ ERROS_PASSAGEIROS = (
     anthropic.APIConnectionError,
     anthropic.RateLimitError,
     anthropic.OverloadedError,
+    anthropic.InternalServerError,  # brief 027: erro interno passageiro (500, 503, 504)
+)
+TEMPO_LIMITE_NO_ENVIO = (
+    "tempo limite de leitura no envio: o pedido pode ter sido cobrado; não foi reenviado sozinho"
 )
 PARADA_RECUSA = "refusal"
 PARADAS_CORTADA = frozenset({"max_tokens", "model_context_window_exceeded"})
@@ -74,9 +78,21 @@ def nome_do_pedido(peca: str, versao: int | None, tarefa: str, tentativa: int) -
 
 
 def _descrever(erro: Exception) -> str:
-    """Descrição do erro sem o texto da API (que nunca deve levar a chave a um arquivo)."""
+    """Descrição do erro: o nome, a situação e, do corpo da resposta da API, o tipo, a
+    mensagem e o identificador do pedido (brief 027). Nada disso traz a chave, que só
+    vai no cabeçalho do pedido; a mensagem de texto do pacote não é usada."""
     status = getattr(erro, "status_code", None)
-    return f"{type(erro).__name__}" + (f" (situação {status})" if status else "")
+    texto = f"{type(erro).__name__}" + (f" (situação {status})" if status else "")
+    corpo = getattr(erro, "body", None)
+    detalhe = corpo.get("error") if isinstance(corpo, dict) else None
+    if isinstance(detalhe, dict):
+        tipo, mensagem = detalhe.get("type"), detalhe.get("message")
+        if tipo or mensagem:
+            texto += f": {tipo or '?'}: {mensagem or ''}".rstrip()
+    identificador = getattr(erro, "request_id", None)
+    if identificador:
+        texto += f" (pedido {identificador})"
+    return texto
 
 
 class ApiClaude:
@@ -139,7 +155,8 @@ class ApiClaude:
             criado_em=self._relogio(),
         )
         caminho = f"{PEDIDOS}/{nome}.json"
-        self._arquivos.gravar_json(caminho, pedido)
+        if not self._arquivos.existe(caminho):  # brief 027: interrupção antes do marcador
+            self._arquivos.gravar_json(caminho, pedido)
         return caminho
 
     def gravar_pedido_igual(self, caminho_do_pedido: str) -> str:
@@ -153,7 +170,8 @@ class ApiClaude:
             update={"nome": nome, "tentativa": tentativa, "criado_em": self._relogio()}
         )
         caminho = f"{PEDIDOS}/{nome}.json"
-        self._arquivos.gravar_json(caminho, novo)
+        if not self._arquivos.existe(caminho):  # brief 027: interrupção antes do marcador
+            self._arquivos.gravar_json(caminho, novo)
         return caminho
 
     # --- montagem do envio ----------------------------------------------------
@@ -167,14 +185,26 @@ class ApiClaude:
     def _saida(pedido: Pedido) -> dict[str, Any]:
         saida: dict[str, Any] = {"effort": pedido.esforco}
         if pedido.esquema is not None:
-            saida["format"] = {"type": "json_schema", "schema": pedido.esquema}
+            # Brief 027: o esquema vai ajustado pelo SDK ao que a API aceita (sem
+            # `minimum`, `maximum` e `pattern`, que vão para a descrição); a validação
+            # estrita continua na resposta, pelo Pydantic.
+            esquema = anthropic.transform_schema(pedido.esquema)
+            saida["format"] = {"type": "json_schema", "schema": esquema}
         return saida
 
-    def _com_novas_tentativas(self, acao: Callable[[], Any]) -> Any:
+    def _com_novas_tentativas(self, acao: Callable[[], Any], cobra: bool = False) -> Any:
+        """`cobra`: o envio, que a API pode ter cobrado mesmo sem a resposta chegar; aí o
+        tempo limite de leitura não é reenviado sozinho (brief 027)."""
         esperas = self._config.geral.api.esperas_novas_tentativas_segundos
         for numero in range(len(esperas) + 1):
             try:
                 return acao()
+            except anthropic.APITimeoutError as erro:
+                if cobra:
+                    raise _Esgotado(TEMPO_LIMITE_NO_ENVIO) from None
+                if numero == len(esperas):
+                    raise _Esgotado(_descrever(erro)) from None
+                self._dormir(esperas[numero])
             except ERROS_PASSAGEIROS as erro:
                 if numero == len(esperas):
                     raise _Esgotado(_descrever(erro)) from None
@@ -219,7 +249,11 @@ class ApiClaude:
         pedido = self._arquivos.ler_json(caminho_do_pedido, Pedido)
         caminho_resposta = f"{RESPOSTAS}/{pedido.nome}.json"
         if self._arquivos.existe(caminho_resposta):
-            return self._arquivos.ler_json(caminho_resposta, Resposta).situacao
+            gravada = self._arquivos.ler_json(caminho_resposta, Resposta)
+            if not any(c.pedido == pedido.nome for c in self._registro.chamadas()):
+                # Brief 027: o comando caiu entre gravar a resposta e registrar o custo.
+                self._registrar(pedido, gravada, gravada.recebida_em, gravada.recebida_em)
+            return gravada.situacao
         if self._config.geral.api.modo_chamada != "uma_a_uma":
             raise ErroApi(f"modo de chamada fora do MVP: {self._config.geral.api.modo_chamada}")
         try:
@@ -239,13 +273,20 @@ class ApiClaude:
                     max_tokens=pedido.teto_saida,
                     messages=self._mensagens(pedido),
                     output_config=self._saida(pedido),
-                )
+                ),
+                cobra=True,
             )
         except _Esgotado as esgotado:
             return self._pausa(pedido, str(esgotado))
         fim = self._relogio()
         resposta = self._resposta(pedido, mensagem, fim)
         self._arquivos.gravar_json(caminho_resposta, resposta)
+        self._registrar(pedido, resposta, inicio, fim)
+        return resposta.situacao
+
+    def _registrar(
+        self, pedido: Pedido, resposta: Resposta, inicio: datetime.datetime, fim: datetime.datetime
+    ) -> None:
         self._registro.chamada(
             Chamada(
                 rodada=pedido.rodada,
@@ -262,7 +303,6 @@ class ApiClaude:
                 momento=fim,
             )
         )
-        return resposta.situacao
 
     def _resposta(self, pedido: Pedido, mensagem: Any, recebida_em: datetime.datetime) -> Resposta:
         conteudo = "".join(

@@ -852,7 +852,9 @@ def test_executar_avancar_com_servicos_falsos(
 ) -> None:
     chamados: list[Any] = []
 
-    def falso(etapas: Any, servicos: Servicos, pecas: Any = None) -> estado.ResumoAvanco:
+    def falso(
+        etapas: Any, servicos: Servicos, pecas: Any = None, avisar: Any = None
+    ) -> estado.ResumoAvanco:
         chamados.append(servicos)
         return estado.ResumoAvanco()
 

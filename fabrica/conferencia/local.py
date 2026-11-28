@@ -113,7 +113,8 @@ class EtapaLocal:
             criado_em=servicos.relogio(),
         )
         caminho = f"{PEDIDOS}/{nome}.json"
-        arquivos.gravar_json(caminho, pedido)
+        if not arquivos.existe(caminho):  # brief 027: interrupção antes do marcador
+            arquivos.gravar_json(caminho, pedido)
         return caminho
 
     def receber(self, peca: RefPeca, resposta: Any, servicos: Servicos) -> str | None:

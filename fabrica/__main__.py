@@ -30,8 +30,8 @@ from fabrica import (
     teste_conferentes,
 )
 from fabrica.comum import config
-from fabrica.comum.api_claude import ApiClaude
-from fabrica.comum.arquivos import Arquivos
+from fabrica.comum.api_claude import ApiClaude, ErroApi
+from fabrica.comum.arquivos import Arquivos, ComandoRodando
 from fabrica.comum.congelamento import ErroCongelamento
 from fabrica.comum.gasto import ControleGasto
 from fabrica.comum.modelo_local import ModeloLocal
@@ -93,22 +93,30 @@ def comando_avancar(argumentos: Sequence[str], servicos: Servicos, ler_linha: Le
     """Leva cada peça à próxima etapa possível (ARQUITETURA §8)."""
     try:
         fichas.repor_falhas_de_formato(servicos)
-        resumo = estado.avancar(ETAPAS, servicos)
-        if resumo.parada is None:
-            # Brief 021: as cópias do banco cujo pedido ao Opus o comando `erros` gravou.
-            banco = erros_plantados.coletar_banco(servicos)
-            resumo.passos += banco.passos
-            resumo.parada = banco.parada
-            resumo.esperando += banco.esperando
-            resumo.alerta_de_gasto = resumo.alerta_de_gasto or banco.alerta_de_gasto
-        if resumo.parada is None:
-            # Brief 022: as peças do teste dos conferentes, em modo de teste.
-            teste = teste_conferentes.coletar(ETAPAS, servicos)
-            resumo.passos += teste.passos
-            resumo.parada = teste.parada
-            resumo.esperando += teste.esperando
-            resumo.alerta_de_gasto = resumo.alerta_de_gasto or teste.alerta_de_gasto
+        resumo = estado.avancar(ETAPAS, servicos, avisar=print)
+        # Brief 027: só o corte impede o banco e o teste; a rodada parada pelo
+        # congelamento é pulada dentro de cada parte, e as outras seguem.
+        for parte in ("banco", "teste"):
+            if resumo.parada == "corte":
+                break
+            if parte == "banco":
+                # Brief 021: as cópias do banco cujo pedido ao Opus `erros` gravou.
+                outro = erros_plantados.coletar_banco(servicos, avisar=print)
+            else:
+                # Brief 022: as peças do teste dos conferentes, em modo de teste.
+                outro = teste_conferentes.coletar(ETAPAS, servicos, avisar=print)
+            resumo.passos += outro.passos
+            if outro.parada == "corte" or resumo.parada is None:
+                resumo.parada = outro.parada
+            resumo.esperando += outro.esperando
+            resumo.rodadas_paradas += [
+                r for r in outro.rodadas_paradas if r not in resumo.rodadas_paradas
+            ]
+            resumo.alerta_de_gasto = resumo.alerta_de_gasto or outro.alerta_de_gasto
     except estado.ErroServicos as erro:
+        print(f"avancar parou: {erro}", file=sys.stderr)
+        return 2
+    except ErroApi as erro:
         print(f"avancar parou: {erro}", file=sys.stderr)
         return 2
     print(f"avancar: {resumo.passos} passo(s).")
@@ -116,11 +124,16 @@ def comando_avancar(argumentos: Sequence[str], servicos: Servicos, ler_linha: Le
         print("aviso: o gasto passou do alerta do gasto.toml (a rodada continua).")
     if resumo.esperando:
         print(f"esperando: {', '.join(resumo.esperando)}")
-    if resumo.parada == "congelamento":
-        print("parado: um arquivo congelado mudou (ver ocorrencias.jsonl).", file=sys.stderr)
-        return 1
+    for rodada in resumo.rodadas_paradas:
+        print(
+            f"parado: um arquivo congelado mudou desde a abertura da rodada {rodada} "
+            "(ver ocorrencias.jsonl); as outras rodadas seguem.",
+            file=sys.stderr,
+        )
     if resumo.parada == "corte":
         print("parado: o próximo pedido passaria do corte de gasto.", file=sys.stderr)
+        return 1
+    if resumo.rodadas_paradas:
         return 1
     return 0
 
@@ -165,13 +178,15 @@ def comando_ensaio(argumentos: Sequence[str], servicos: Servicos, ler_linha: Ler
     `ensaio --fechar <rodada>` confere e aprova o ensaio (brief 023)."""
     if argumentos[:1] == ["--fechar"]:
         return _fechar_ensaio(argumentos[1:], servicos)
-    opcoes = _opcoes(argumentos, ["--semente"])
+    novo = "--novo" in argumentos
+    resto = [a for a in argumentos if a != "--novo"]
+    opcoes = _opcoes(resto, ["--semente"])
     semente = _semente(opcoes) if opcoes is not None else False
-    if opcoes is None or semente is False:
-        print("uso: python -m fabrica ensaio [--semente N]", file=sys.stderr)
+    if opcoes is None or semente is False or argumentos.count("--novo") > 1:
+        print("uso: python -m fabrica ensaio [--novo] [--semente N]", file=sys.stderr)
         return 2
     try:
-        rodada, pecas = fichas.abrir_ensaio(servicos, semente)
+        rodada, pecas = fichas.abrir_ensaio(servicos, semente, novo=novo)
     except (fichas.ErroFichas, ErroCongelamento) as erro:
         print(f"ensaio não abriu: {erro}", file=sys.stderr)
         return 1
@@ -353,7 +368,16 @@ def executar(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha 
     if funcao is None:
         print(f"comando desconhecido: {comando}", file=sys.stderr)
         return 2
-    return funcao(argumentos[1:], servicos, ler_linha)
+    try:
+        # Brief 027: um comando da fábrica por vez.
+        with servicos.arquivos.travar_comandos():
+            return funcao(argumentos[1:], servicos, ler_linha)
+    except ComandoRodando:
+        print(
+            "outro comando da fábrica está rodando: espere ele terminar e rode de novo.",
+            file=sys.stderr,
+        )
+        return 3
 
 
 def main() -> int:

@@ -3,17 +3,22 @@
 Lê de `saida/`, `dados/`, `instrucoes/` e `config/`; grava só em `saida/`.
 Gravação atômica (temporário, escrita forçada no disco e troca de nome) e nunca
 sobrescreve. A única exceção é `saida/rodadas.json`, regravado por
-`regravar_rodadas`, com a cópia anterior guardada (ADR 001, item 4).
+`regravar_rodadas`, com a cópia anterior guardada (ADR 001, item 4). O brief 027
+acrescenta a segunda: `saida/preparacao/`, que não guarda medida, é refeita pelo
+comando `preparar` (`limpar_preparacao`). Também do brief 027: a trava dos comandos
+(`travar_comandos`) e os arquivos ocultos do sistema, que nunca são listados.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime
+import fcntl
 import hashlib
 import os
 import secrets
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TypeVar
 
@@ -29,6 +34,11 @@ RODADAS = "saida/rodadas.json"
 RODADAS_ANTERIORES = "saida/registro/rodadas_anteriores"
 MARCA_TEMPORARIO = ".tmp-"
 CAMINHOS_DO_CODIGO = ("fabrica", "dados", "instrucoes", "config", "pyproject.toml")
+PREPARACAO = "saida/preparacao"
+TRAVA = "saida/.trava_dos_comandos"
+# Arquivos que o sistema do Mac cria sozinho ao abrir uma pasta (brief 027).
+OCULTOS_DO_SISTEMA = frozenset({".DS_Store"})
+PREFIXO_OCULTO_DO_SISTEMA = "._"
 
 # Separado para que o teste possa interromper a gravação no meio.
 _renomear: Callable[[Path, Path], None] = os.replace
@@ -36,6 +46,14 @@ _renomear: Callable[[Path, Path], None] = os.replace
 
 class ErroArquivo(Exception):
     """Arquivo recusado: fora da pasta, já existente, ausente ou fora do formato."""
+
+
+class ComandoRodando(Exception):
+    """Outro comando da fábrica tem a trava (brief 027)."""
+
+
+def oculto_do_sistema(nome: str) -> bool:
+    return nome in OCULTOS_DO_SISTEMA or nome.startswith(PREFIXO_OCULTO_DO_SISTEMA)
 
 
 def _agora() -> datetime.datetime:
@@ -110,11 +128,46 @@ class Arquivos:
         if caminho.suffix != ".jsonl":
             raise ErroArquivo(f"{relativo}: só se acrescenta linha a arquivo .jsonl")
         caminho.parent.mkdir(parents=True, exist_ok=True)
-        linha = objeto.model_dump_json() + "\n"
-        with caminho.open("a", encoding="utf-8") as saida:
+        linha = (objeto.model_dump_json() + "\n").encode("utf-8")
+        with caminho.open("ab") as saida:
+            # Brief 027: o pedaço de linha sem quebra no fim (gravação interrompida) já é
+            # ignorado pela leitura; sai antes, para a linha nova não emendar nele.
+            tamanho = saida.tell()
+            if tamanho:
+                with caminho.open("rb") as lido:
+                    conteudo = lido.read()
+                if not conteudo.endswith(b"\n"):
+                    saida.truncate(conteudo.rfind(b"\n") + 1)
             saida.write(linha)
             saida.flush()
             os.fsync(saida.fileno())
+
+    def limpar_preparacao(self) -> None:
+        """Apaga os arquivos de `saida/preparacao/`, e só dela (brief 027)."""
+        base = self._caminho(PREPARACAO, (PASTA_DE_GRAVACAO,))
+        if not base.is_dir():
+            return
+        for caminho in sorted(base.rglob("*"), reverse=True):
+            if caminho.is_file() or caminho.is_symlink():
+                caminho.unlink()
+            elif caminho.is_dir():
+                caminho.rmdir()
+
+    @contextlib.contextmanager
+    def travar_comandos(self) -> Iterator[None]:
+        """Trava exclusiva do sistema, sem espera; o sistema a solta quando o processo
+        termina, falha ou é interrompido (brief 027)."""
+        caminho = self._caminho(TRAVA, (PASTA_DE_GRAVACAO,))
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        with caminho.open("a") as trava:
+            try:
+                fcntl.flock(trava.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ComandoRodando from None
+            try:
+                yield
+            finally:
+                fcntl.flock(trava.fileno(), fcntl.LOCK_UN)
 
     # --- leitura ------------------------------------------------------------
 
@@ -164,7 +217,9 @@ class Arquivos:
         return sorted(
             self._relativo(caminho)
             for caminho in base.glob(padrao)
-            if caminho.is_file() and MARCA_TEMPORARIO not in caminho.name
+            if caminho.is_file()
+            and MARCA_TEMPORARIO not in caminho.name
+            and not oculto_do_sistema(caminho.name)
         )
 
     def impressao(self, relativo: str) -> str:
@@ -198,4 +253,6 @@ class Arquivos:
     def mudanca_pendente(self) -> bool:
         """Há mudança pendente em fabrica/, dados/, instrucoes/, config/ ou pyproject.toml."""
         saida = self._git("status", "--porcelain", "--", *CAMINHOS_DO_CODIGO)
-        return bool(saida.strip())
+        # Brief 027: o arquivo oculto que o sistema do Mac cria não é mudança no código.
+        linhas = [li for li in saida.splitlines() if li.strip()]
+        return any(not oculto_do_sistema(li[3:].strip('"').rsplit("/", 1)[-1]) for li in linhas)

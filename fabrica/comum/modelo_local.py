@@ -41,6 +41,9 @@ RESPOSTAS = "saida/respostas"
 PORTEIRO_CABE = 0
 PORTEIRO_ESPERE = 1
 MOTIVO_TAMANHO = "length"
+# Brief 027: estourar o tempo é falha como qualquer outra (modelo local indisponível).
+TEMPO_LIMITE_OLLAMA_SEGUNDOS = 900
+TEMPO_LIMITE_PORTEIRO_SEGUNDOS = 60
 
 Executar = Callable[[Sequence[str]], int]
 Enviar = Callable[[str, dict[str, Any]], dict[str, Any]]
@@ -48,7 +51,9 @@ Enviar = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 def _executar_processo(comando: Sequence[str]) -> int:
     """Roda o `porteiro` e devolve o código de saída."""
-    return subprocess.run(list(comando), capture_output=True, check=False).returncode
+    return subprocess.run(
+        list(comando), capture_output=True, check=False, timeout=TEMPO_LIMITE_PORTEIRO_SEGUNDOS
+    ).returncode
 
 
 def _enviar_http(url: str, corpo: dict[str, Any]) -> dict[str, Any]:
@@ -60,7 +65,7 @@ def _enviar_http(url: str, corpo: dict[str, Any]) -> dict[str, Any]:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with abridor.open(pedido) as resposta:
+    with abridor.open(pedido, timeout=TEMPO_LIMITE_OLLAMA_SEGUNDOS) as resposta:
         dados: dict[str, Any] = json.loads(resposta.read().decode("utf-8"))
     return dados
 

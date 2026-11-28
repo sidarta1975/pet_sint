@@ -270,7 +270,9 @@ def test_ensaio_abre_a_rodada_e_grava_uma_base_por_tipo(amb: Ambiente) -> None:
         # O código lê a instrução do arquivo.
         instrucao = (amb.raiz / "instrucoes/ficha.md").read_text("utf-8")
         assert pedido.partes[0].nome == "instrucoes" and pedido.partes[0].texto == instrucao
-    assert amb.executar("ensaio") == 0
+    # Brief 027: com o e01 sem aprovação, o segundo ensaio só abre com `--novo`.
+    assert amb.executar("ensaio") == 1
+    assert amb.executar("ensaio", "--novo") == 0
     assert [r.id for r in amb.rodadas().rodadas] == ["e01", "e02"]
 
 
