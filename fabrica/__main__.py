@@ -89,11 +89,18 @@ def montar_servicos(raiz: Path) -> Servicos:
     )
 
 
+def avisar(linha: str) -> None:
+    """Uma linha por passo, escrita na hora, mesmo com a saída num cano (brief 030)."""
+    print(linha, flush=True)
+
+
 def comando_avancar(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha) -> int:
     """Leva cada peça à próxima etapa possível (ARQUITETURA §8)."""
+    # Brief 030: o porteiro e o digest são consultados uma vez por avancar.
+    servicos.modelo_local.nova_consulta()
     try:
         fichas.repor_falhas_de_formato(servicos)
-        resumo = estado.avancar(ETAPAS, servicos, avisar=print)
+        resumo = estado.avancar(ETAPAS, servicos, avisar=avisar)
         # Brief 027: só o corte impede o banco e o teste; a rodada parada pelo
         # congelamento é pulada dentro de cada parte, e as outras seguem.
         for parte in ("banco", "teste"):
@@ -101,10 +108,10 @@ def comando_avancar(argumentos: Sequence[str], servicos: Servicos, ler_linha: Le
                 break
             if parte == "banco":
                 # Brief 021: as cópias do banco cujo pedido ao Opus `erros` gravou.
-                outro = erros_plantados.coletar_banco(servicos, avisar=print)
+                outro = erros_plantados.coletar_banco(servicos, avisar=avisar)
             else:
                 # Brief 022: as peças do teste dos conferentes, em modo de teste.
-                outro = teste_conferentes.coletar(ETAPAS, servicos, avisar=print)
+                outro = teste_conferentes.coletar(ETAPAS, servicos, avisar=avisar)
             resumo.passos += outro.passos
             if outro.parada == "corte" or resumo.parada is None:
                 resumo.parada = outro.parada
@@ -152,8 +159,12 @@ def comando_preparar(argumentos: Sequence[str], servicos: Servicos, ler_linha: L
             print(linha[2:])
     for problema in prep.problemas:
         print(f"falhou: {problema}", file=sys.stderr)
+    if not prep.passou:
+        # Brief 030: com falha, nada é gravado e a preparação anterior fica intacta.
+        print(f"nada gravado: {estruturas.PASTA}/ ficou como estava", file=sys.stderr)
+        return 1
     print(f"resumo em {estruturas.PASTA}/resumo.md")
-    return 0 if prep.passou else 1
+    return 0
 
 
 def _opcoes(argumentos: Sequence[str], aceitas: Sequence[str]) -> dict[str, str] | None:
@@ -368,6 +379,9 @@ def executar(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha 
     if funcao is None:
         print(f"comando desconhecido: {comando}", file=sys.stderr)
         return 2
+    if comando == "revisar" and list(argumentos[1:]) == ["--resumo"]:
+        # Brief 030: o resumo só lê, e roda mesmo com outro comando na trava.
+        return funcao(argumentos[1:], servicos, ler_linha)
     try:
         # Brief 027: um comando da fábrica por vez.
         with servicos.arquivos.travar_comandos():

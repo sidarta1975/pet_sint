@@ -289,6 +289,8 @@ ARQUIVOS_FIXOS: dict[str, type[BaseModel]] = {
 class Preparacao:
     linhas: list[str] = field(default_factory=list)
     problemas: list[str] = field(default_factory=list)
+    # Brief 030: as estruturas montadas, gravadas só depois de tudo validado.
+    estruturas: dict[str, EstruturaMontada] = field(default_factory=dict)
 
     @property
     def passou(self) -> bool:
@@ -322,8 +324,8 @@ def _reservados(raiz: Path, prep: Preparacao) -> ReaisReservados | None:
 
 def preparar(arquivos: Arquivos, config: Config, semente: int = SEMENTE_DE_PROVA) -> Preparacao:
     """Valida `dados/`, grava as estruturas e o resumo; nenhuma chamada a modelo.
-    Refaz `saida/preparacao/` a cada execução (brief 027)."""
-    arquivos.limpar_preparacao()
+    Refaz `saida/preparacao/` a cada execução (brief 027), mas só depois de montar e
+    validar tudo em memória: com falha, a pasta anterior fica intacta (brief 030)."""
     prep = Preparacao()
     lidos: dict[str, Any] = {}
     for relativo, modelo in ARQUIVOS_FIXOS.items():
@@ -377,6 +379,12 @@ def preparar(arquivos: Arquivos, config: Config, semente: int = SEMENTE_DE_PROVA
     if prep.problemas:
         cabecalho += ["", "## O que falhou", ""] + [f"- {p}" for p in prep.problemas]
     cabecalho += ["", "## Conferências", ""]
+    if not prep.passou:
+        return prep
+    arquivos.limpar_preparacao()
+    for nome, estrutura in prep.estruturas.items():
+        arquivos.gravar_json(f"{PASTA}/{nome}_estrutura.json", estrutura)
+        arquivos.gravar_texto(f"{PASTA}/{nome}_estrutura.md", em_markdown(estrutura))
     arquivos.gravar_texto(f"{PASTA}/resumo.md", "\n".join(cabecalho + prep.linhas) + "\n")
     return prep
 
@@ -428,8 +436,7 @@ def _preparar_tipo(
         except ErroEstrutura as erro:
             prep.problemas.append(str(erro))
         else:
-            arquivos.gravar_json(f"{PASTA}/{nome}_estrutura.json", estrutura)
-            arquivos.gravar_texto(f"{PASTA}/{nome}_estrutura.md", em_markdown(estrutura))
+            prep.estruturas[nome] = estrutura
             prep.linhas.append(
                 f"- Estrutura: {len(estrutura.blocos)} blocos, gravada em "
                 f"`{PASTA}/{nome}_estrutura.json` e `.md`."

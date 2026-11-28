@@ -22,23 +22,38 @@ INICIO = datetime.datetime(2026, 11, 21, 23, 0, tzinfo=datetime.UTC)
 PECA = "e01_embargos_declaracao_001"
 ETIQUETA = "gemma3:27b"
 URL = "http://127.0.0.1:11434/api/chat"
-COMANDO_PORTEIRO = ["porteiro", "cabe", ETIQUETA, "--porta", "11434", "--json"]
+COMANDO_PORTEIRO = [
+    "python-falso-do-teste",
+    "porteiro-falso-do-teste",
+    "cabe",
+    ETIQUETA,
+    "--porta",
+    "11434",
+    "--json",
+]
 RESPOSTA_OK = {"itens": [{"item": "coerencia", "resposta": "passa", "trecho": "t"}]}
 
 
 class Porteiro:
-    """Falso do processo `porteiro`: devolve as saídas preparadas, em ordem."""
+    """Falso do processo `porteiro`: devolve, em ordem, o JSON com cada código preparado
+    (brief 030: o código vem do campo `codigo_de_saida`)."""
 
     def __init__(self, saidas: list[int | Exception]) -> None:
         self.saidas = list(saidas)
         self.comandos: list[list[str]] = []
 
-    def __call__(self, comando: list[str]) -> int:
+    def __call__(self, comando: list[str]) -> str:
         self.comandos.append(list(comando))
         saida = self.saidas.pop(0)
         if isinstance(saida, Exception):
             raise saida
-        return saida
+        return json.dumps({"codigo_de_saida": saida})
+
+
+def tags_do_config(lida: Any) -> Any:
+    """O `/api/tags` falso, com o modelo e o digest do config.toml do teste (brief 030)."""
+    local = lida.geral.modelo_local
+    return lambda url: {"models": [{"name": local.etiqueta_completa, "digest": local.digest}]}
 
 
 class Ollama:
@@ -102,6 +117,7 @@ class Ambiente:
             enviar=ollama,
             relogio=relogio,
             dormir=self.esperas.append,
+            tags=tags_do_config(self.config),
         )
 
 
@@ -291,13 +307,14 @@ def test_configuracao_com_etiqueta_e_digest_vazios_fica_indisponivel(tmp_path: P
 def test_so_porteiro_cabe_e_conversa_no_127(raiz: Path) -> None:
     amb = Ambiente(
         raiz,
-        Porteiro([1, 0, 0, 2]),
+        Porteiro([1, 0, 2]),
         Ollama([resposta_ollama(json.dumps(RESPOSTA_OK)), resposta_ollama("{", "length")]),
     )
     amb.local.conferir(pedido())
     amb.local.conferir(pedido().model_copy(update={"nome": f"{PECA}_v2_conferente_local_t1"}))
+    amb.local.nova_consulta()  # brief 030: uma consulta por comando; o comando seguinte
     amb.local.conferir(pedido().model_copy(update={"nome": f"{PECA}_v3_conferente_local_t1"}))
-    assert amb.porteiro.comandos == [COMANDO_PORTEIRO] * 4
+    assert amb.porteiro.comandos == [COMANDO_PORTEIRO] * 3
     assert {url for url, _ in amb.ollama.pedidos} == {URL}
     proibidas = {"serve", "run", "stop", "pull", "rm", "unload", "kill", "keep_alive"}
     for comando in amb.porteiro.comandos:

@@ -1427,6 +1427,9 @@ class ConfigModeloLocal(Modelo):
     divisor_caracteres_por_token: int
     porteiro_intervalo_segundos: int
     porteiro_espera_maxima_minutos: int
+    porteiro_python: str
+    porteiro_caminho: str
+    porteiro_tempo_limite_segundos: int
     fracao_pecas_risco_baixo: float
 
 

@@ -58,14 +58,15 @@ def _pedido_http(url: str) -> httpx2.Request:
 def test_segundo_comando_recusa_enquanto_o_primeiro_roda(
     integ: Integracao, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # Brief 030: `revisar --resumo` só lê e não toma a trava; o `revisar` toma.
     with integ.arquivos.travar_comandos():
-        assert integ.executar("revisar", "--resumo") == 3
+        assert integ.executar("revisar") == 3
     assert "outro comando da fábrica está rodando" in capsys.readouterr().err
 
 
 def test_trava_solta_depois_do_comando(integ: Integracao) -> None:
-    assert integ.executar("revisar", "--resumo") == 0
-    assert integ.executar("revisar", "--resumo") == 0
+    assert integ.executar("revisar") == 0
+    assert integ.executar("revisar") == 0
     with integ.arquivos.travar_comandos():
         pass
 
@@ -377,11 +378,12 @@ def test_ollama_com_tempo_limite(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def rodar(comando: Any, **opcoes: Any) -> Any:
         vistos["porteiro"] = opcoes.get("timeout")
-        return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=0, stdout='{"codigo_de_saida": 0}')
 
     monkeypatch.setattr(subprocess, "run", rodar)
-    assert modelo_local._executar_processo(["porteiro"]) == 0
-    assert vistos["porteiro"] == modelo_local.TEMPO_LIMITE_PORTEIRO_SEGUNDOS == 60
+    # Brief 030: o tempo limite do porteiro vem do config.toml e a saída é o JSON.
+    assert modelo_local._executar_processo(["porteiro"], 30) == '{"codigo_de_saida": 0}'
+    assert vistos["porteiro"] == 30
 
 
 # ---------------------------------------------------------------------------

@@ -1367,8 +1367,9 @@ def test_preparar_recusa_dado_fora_do_formato(
     codigo, saida = rodar_preparar(tmp_path, monkeypatch, capsys)
     assert codigo != 0
     assert "tabela_normas.json" in saida
-    resumo = (tmp_path / "saida/preparacao/resumo.md").read_text("utf-8")
-    assert "falhou" in resumo
+    # Brief 030: com falha, nada é gravado; o motivo sai na tela.
+    assert "falhou" in saida
+    assert not (tmp_path / "saida/preparacao/resumo.md").exists()
 
 
 def test_preparar_recusa_arquivo_que_falta(
@@ -1415,6 +1416,7 @@ def test_preparar_conta_reservado_sem_mostrar_o_nome(
     )
     codigo, saida = rodar_preparar(tmp_path, monkeypatch, capsys)
     assert codigo != 0
-    resumo = (tmp_path / "saida/preparacao/resumo.md").read_text("utf-8")
-    assert "nomes reservados em reais_proibidos.json: 1" in resumo
-    assert nome not in resumo and nome not in saida
+    # Brief 030: com falha, nada é gravado; a contagem sai na tela, sem o nome.
+    assert not (tmp_path / "saida/preparacao/resumo.md").exists()
+    assert "nomes reservados em reais_proibidos.json: 1" in saida
+    assert nome not in saida

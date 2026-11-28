@@ -47,6 +47,7 @@ from fabrica.estado import RefPeca, Servicos
 from testes import apoio_config
 from testes.test_conferencia_etapas import resposta_embargos
 from testes.test_fichas import INICIO, RAIZ, resposta_inicial, resposta_manifestacao
+from testes.test_modelo_local import tags_do_config
 
 INICIAL = "peticao_inicial_jec"
 EMB = "embargos_declaracao"
@@ -333,8 +334,9 @@ class LocalFalso:
         self.respostas: dict[str, dict[str, str]] = {}
         self.envios = 0
 
-    def executar(self, comando: Any) -> int:
-        return PORTEIRO_CABE if self.disponivel else 2
+    def executar(self, comando: Any) -> str:
+        # Brief 030: o porteiro responde em JSON, pelo campo `codigo_de_saida`.
+        return json.dumps({"codigo_de_saida": PORTEIRO_CABE if self.disponivel else 2})
 
     def enviar(self, url: str, corpo: dict[str, Any]) -> dict[str, Any]:
         self.envios += 1
@@ -371,6 +373,7 @@ class Integracao:
                 enviar=self.local.enviar,
                 relogio=self.relogio,
                 dormir=lambda segundos: None,
+                tags=tags_do_config(lida),
             ),
             arquivos=arquivos,
             config=lida,

@@ -37,6 +37,7 @@ from fabrica.comum.modelo_local import ModeloLocal
 from fabrica.comum.registro import Registro
 from fabrica.estado import FORA_DO_FORMATO, RefPeca, Servicos
 from testes import apoio_config
+from testes.test_modelo_local import tags_do_config
 
 RAIZ = Path(__file__).resolve().parent.parent
 # Horário local da máquina: 23h, dentro da janela provisória (22h às 6h).
@@ -139,9 +140,9 @@ class Porteiro:
         self.codigo = 0
         self.comandos: list[list[str]] = []
 
-    def __call__(self, comando: Any) -> int:
+    def __call__(self, comando: Any) -> str:
         self.comandos.append(list(comando))
-        return self.codigo
+        return json.dumps({"codigo_de_saida": self.codigo})  # brief 030: o código vem do JSON
 
 
 class Ollama:
@@ -339,6 +340,7 @@ class Ambiente:
                 enviar=self.ollama,
                 relogio=self.relogio,
                 dormir=lambda segundos: None,
+                tags=tags_do_config(lida),
             ),
             arquivos=arquivos,
             config=lida,
@@ -377,6 +379,8 @@ class Ambiente:
         return RefPeca(rodada=self.rodada, tipo=tipo, numero=numero)
 
     def avancar(self, *pecas: RefPeca) -> estado.ResumoAvanco:
+        # Brief 030: cada avancar é um comando novo, que consulta o porteiro de novo.
+        self.servicos.modelo_local.nova_consulta()
         return estado.avancar(self.etapas, self.servicos, list(pecas) or None)
 
     def ponto(self, peca: RefPeca) -> estado.Ponto:
