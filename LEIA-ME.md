@@ -24,12 +24,10 @@ Um detector confere cada peça, e qualquer dado que pareça real reprova a peça
 
 ## Como rodar
 
-Precisa de Python 3.12. Para instalar as bibliotecas, nas versões fixas do `pyproject.toml`:
+Precisa de Python 3.12 e do `uv`. O ambiente fica travado no `uv.lock`, nas versões fixas do `pyproject.toml`; este comando cria ou recria o `.venv` inteiro (brief 030):
 
 ```
-python3.12 -m venv .venv
-. .venv/bin/activate
-pip install anthropic==2.12.0 pydantic==2.14.4 python-docx==1.2.0 pytest==9.2.0 ruff==0.17.6 mypy==2.4.1
+uv sync
 ```
 
 - **Conferir o código (o gate):** `scripts/verificar.sh`. Não gasta nada: nenhum teste chama a API da Claude nem o modelo local.
@@ -40,8 +38,11 @@ pip install anthropic==2.12.0 pydantic==2.14.4 python-docx==1.2.0 pytest==9.2.0 
 
 O modelo local roda no Ollama, que pode ser compartilhado com outros projetos. A regra, copiada do plano:
 
-- antes de usar o modelo local, a fábrica consulta o `porteiro` (`porteiro cabe <modelo> --porta 11434 --json`);
-- segue a resposta dele; se ele disser que não cabe, ou se faltar, vale a válvula de escape (`docs/ARQUITETURA.md`, seção 5.12.4);
+- antes de usar o modelo local, a fábrica consulta o `porteiro` pelo comando completo, com os dois caminhos do `config.toml` (brief 030): `/opt/homebrew/bin/python3 /Users/sidarta48/github/porteiro_local/bin/porteiro cabe gemma3:27b --porta 11434 --json`;
+- consulta uma vez por `avancar`, na primeira conferência local, e reusa a resposta nas peças seguintes do mesmo comando;
+- lê a resposta pelo campo `codigo_de_saida` do JSON: 0 roda; 1 espera 60 segundos e consulta de novo, por até 15 minutos; 2 e 3 deixam o modelo local indisponível. JSON ilegível, porteiro ausente ou sem resposta em 30 segundos contam como 3, com ocorrência registrada;
+- confere, na lista de modelos do Ollama, que o digest do `gemma3:27b` é o do `config.toml`;
+- se o modelo local ficar indisponível, vale a válvula de escape (`docs/ARQUITETURA.md`, seção 5.12.4);
 - a fábrica **nunca** inicia, para, reinicia ou descarrega o Ollama nem um modelo dele.
 
 O Ollama e o `porteiro` são desejáveis, não obrigatórios.
@@ -66,7 +67,10 @@ A tabela completa está em `docs/ARQUITETURA.md`, seção 5.12.3.
 
 ## Onde ficam as regras
 
-- `AGENTS.md`: regras de quem constrói o código.
+- `CLAUDE.md`: uma linha só, `@AGENTS_pet_sint.md`, para o Claude Code ler as regras.
+- `AGENTS_pet_sint.md`: regras de quem constrói o código.
+- `ESTADO_ATUAL_pet_sint.md`: a situação de hoje.
+- `CONTEXT_pet_sint.md`: o histórico resumido dos briefs, que só cresce.
 - `docs/PLANO.md`: o que o software é, as decisões e as fases.
 - `docs/ARQUITETURA.md`: como ele funciona.
-- `docs/PLAN.md`: o estado da construção, atualizado a cada brief.
+- `docs/PLAN.md`: o estado da construção até o brief 029, substituído pelos dois arquivos acima.

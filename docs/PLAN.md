@@ -1,5 +1,7 @@
 # PLAN.md — estado vivo de Petições Sintéticas
 
+> **Substituído em 28/11/2026 por `ESTADO_ATUAL_pet_sint.md` e `CONTEXT_pet_sint.md`, na raiz. Mantido porque testes e briefs antigos o citam.**
+
 > Atualizado ao fim de todo brief. A leitura obrigatória termina em `## Dívidas conhecidas`.
 > Tudo que for histórico vai para `docs/historico/PLAN_historico_<data>.md`, literalmente, e é consultado por busca.
 > Formato de linha em Doing, Backlog e Done:

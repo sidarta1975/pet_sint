@@ -5,6 +5,7 @@ Uma etapa, um módulo: cada módulo lê o que o anterior gravou em `saida/` e gr
 > Cada afirmação deste documento tem de ser verdadeira hoje. Afirmação superada é corrigida ou removida, nunca deixada como atual.
 > Fonte: "arquitetura mvp peticoes sinteticas v10 2026-11-21.md". Onde este documento acrescenta algo à v10, o acréscimo vem marcado como **acréscimo do método**: são as peças do método de trabalho (gate, script de entrega, trava, testes que faltavam) e uma correção de ordem (seção 1.4).
 > Rótulos de tipo de peça: sempre os exatos da "Lista consolidada pecas processuais 2026 11 21.md".
+> **Versão 11 (2026-11-28, brief 030):** regras em `AGENTS_pet_sint.md`, lidas pelo `CLAUDE.md`; estado em `ESTADO_ATUAL_pet_sint.md` e `CONTEXT_pet_sint.md`; ambiente pelo `uv`; entrega em dois commits; recusa da API sem segundo pedido (7.1, 5.12.8); porteiro pelo comando completo, lido do JSON, uma vez por comando, com 30 segundos de tempo limite, e o digest do modelo conferido no Ollama (7.2).
 
 ---
 
@@ -223,7 +224,11 @@ O que muda por tipo de peça fica em `dados/`, e o responsável aprova. O que é
 
 ### 2.1 Raiz, método e configuração
 
-**`AGENTS.md`** — Regras do executor. O Claude Code o carrega no início da sessão. Não existe `CLAUDE.md` nem `CLAUDE.local.md` no repositório.
+**`CLAUDE.md`** — Uma linha só, `@AGENTS_pet_sint.md`: é o único arquivo que o Claude Code carrega sozinho, e ele traz as regras do projeto (brief 030).
+
+**`AGENTS_pet_sint.md`** — Regras do executor (o antigo `AGENTS.md`, renomeado no brief 030 pelo padrão comum da máquina).
+
+**`ESTADO_ATUAL_pet_sint.md`** e **`CONTEXT_pet_sint.md`** — A situação de hoje e o histórico resumido dos briefs, que só cresce (brief 030). Substituem o `docs/PLAN.md`, que fica no lugar só porque testes e briefs antigos o citam.
 
 **`LEIA-ME.md`** — Explica em linguagem simples:
 - o que é a fábrica, que ela só gera peças fictícias e nunca recebe dados reais;
@@ -242,6 +247,8 @@ O que muda por tipo de peça fica em `dados/`, e o responsável aprova. O que é
 
 Ferramentas só de desenvolvimento, também com versão fixa: `ruff` (lint e formatação) e `mypy` (tipagem). Não entram no código da fábrica.
 
+**`.python-version`** e **`uv.lock`** — O ambiente é do `uv` (brief 030): `.python-version` fixa o 3.12, e `uv.lock` trava todas as versões, inclusive as indiretas. `uv sync` recria o `.venv` inteiro.
+
 **`.gitignore`** — Desde o primeiro commit:
 
 ```gitignore
@@ -252,22 +259,24 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.DS_Store
+*.zip
 ```
 
-Não há `*.db` porque não há banco. `dados/` é versionado: tudo nele é fictício ou público e aprovado pelo responsável.
+`.DS_Store` entrou no brief 027 e `*.zip` no brief 030 (o pacote do ensaio que o roteiro manda juntar na raiz). Não há `*.db` porque não há banco. `dados/` é versionado: tudo nele é fictício ou público e aprovado pelo responsável.
 
 **`.claude/settings.json`** — A trava: um gancho que roda antes de cada comando de terminal do executor e chama `scripts/trava_git.sh`. O script lê o comando pedido e o bloqueia se for git de escrita (`add`, `commit`, `push`, `rm`, `mv`, `reset`, `checkout`, `switch`, `restore`, `rebase`, `merge`, `tag`, `stash`, `branch` com troca ou remoção) digitado direto. Leitura (`status`, `diff`, `log`, `show`) passa. `scripts/entregar.sh` passa.
 
-**`scripts/verificar.sh`** — O gate, na ordem: `ruff check`, `ruff format --check`, `mypy fabrica`, `pytest testes`. Sai com erro na primeira falha. Nenhum teste chama a API da Claude ou o Ollama de verdade: os três clientes externos são trocados por falsos.
+**`scripts/verificar.sh`** — O gate, na ordem: `ruff check`, `ruff format --check`, `mypy fabrica`, `pytest testes`. Sai com erro na primeira falha. Acha cada ferramenta no `.venv/bin`, no caminho de busca do terminal ou por `uv run`, nessa ordem; sem nenhuma, para e manda rodar `uv sync` (brief 030). Nenhum teste chama a API da Claude ou o Ollama de verdade: os três clientes externos são trocados por falsos.
 
-**`scripts/entregar.sh <NNN>`** — O único caminho de commit. Lê o relatório `docs/docs/doc_<NNN>_*.md`, tira dele o bloco "Lista de arquivos para `git add` e texto do commit" (o manifesto, com uma linha por arquivo, e a palavra `remover:` antes do caminho de arquivo a remover), roda `scripts/verificar.sh` e para se o gate não estiver verde, roda `git status --porcelain` e para se houver arquivo alterado ou novo fora do manifesto, adiciona arquivo por arquivo (`git add <arquivo>`; `git rm <arquivo>` nas remoções), commita com o texto do manifesto e faz push se o repositório tiver remoto. Nunca usa `git add -A` nem `git add .`.
+**`scripts/entregar.sh <NNN>`** — O único caminho de commit. Lê o relatório `docs/docs/doc_<NNN>_*.md`, tira dele o bloco "Lista de arquivos para `git add` e texto do commit" (o manifesto, com uma linha por arquivo, e a palavra `remover:` antes do caminho de arquivo a remover), roda `scripts/verificar.sh` e para se o gate não estiver verde, roda `git status --porcelain` e para se houver arquivo alterado ou novo fora do manifesto, adiciona arquivo por arquivo (`git add <arquivo>`; `git rm <arquivo>` nas remoções), commita com o texto do manifesto e faz push se o repositório tiver remoto. Nunca usa `git add -A` nem `git add .`. Desde o brief 030, faz dois commits: o dos arquivos que não são documentos, com "(código)" no fim do título, e depois o dos documentos (todo arquivo em `docs/` e todo `.md` da raiz), com "(documentos)"; com uma espécie só, um commit sem sufixo. `instrucoes/` conta como código. **`scripts/entregar.sh --documentos "<texto>"`** commita todas as mudanças pendentes se todas forem documentos (senão recusa e lista os arquivos), depois do gate, e envia o ramo.
 
 **`config/config.toml`** — Todos os valores que mudam sem mexer no código, exceto os tetos de gasto:
 - nomes dos modelos e preços conferidos, com a data da conferência (seção 7);
 - nível de esforço e teto de saída por tarefa (seção 7);
 - quantidade de peças por tipo (10) e de cópias com erro por peça boa (4 do Opus e 1 por programa), com a regra do plano B (5.12.6);
 - limite de semelhança (0,85, 5.6);
-- modelo local, com a etiqueta completa e o digest (a impressão digital que fixa a versão exata do modelo), e seus parâmetros. O tamanho de contexto (`num_ctx`, quantos tokens o modelo lê de uma vez) fica escrito de forma explícita, como o plano manda ("grande o bastante para a peça inteira mais a ficha"). O valor de 16.384 tokens é do MVP, e não do plano. Sem ele, o Ollama usa um valor padrão pequeno e corta o texto sem avisar. O ensaio mede o tamanho real dos pedidos e decide se o valor sobe para 32.768 antes da rodada (5.12.4);
+- modelo local, com a etiqueta completa e o digest (a impressão digital que fixa a versão exata do modelo), e seus parâmetros, inclusive o comando completo do `porteiro` (`porteiro_python` e `porteiro_caminho`) e o tempo limite da consulta (`porteiro_tempo_limite_segundos`, 30), do brief 030. O tamanho de contexto (`num_ctx`, quantos tokens o modelo lê de uma vez) fica escrito de forma explícita, como o plano manda ("grande o bastante para a peça inteira mais a ficha"). O valor de 16.384 tokens é do MVP, e não do plano. Sem ele, o Ollama usa um valor padrão pequeno e corta o texto sem avisar. O ensaio mede o tamanho real dos pedidos e decide se o valor sobe para 32.768 antes da rodada (5.12.4);
 - janela de horário da conferência local, que o responsável define (de 24 horas ou menos; o plano sugere a noite);
 - valor do salário mínimo de 2026, com o decreto que o fixou e a data da conferência: R$ 1.621,00, pelo Decreto 12.797, de 23/12/2025, conferido em 21/11/2026. A alçada do juizado fica em R$ 64.840,00;
 - a data da conferência da lista de DDDs inexistentes;
@@ -728,7 +737,7 @@ Se a taxa de fichas reprovadas passar de 20% num tipo, o relatório aponta `fich
 
 #### 5.12.8 Resposta fora do formato: o destino de cada coisa
 
-Vale quando a segunda resposta de um pedido também sai fora do formato, é recusada ou é cortada (seção 7).
+Vale quando a segunda resposta de um pedido também sai fora do formato ou é cortada (seção 7), e já na primeira recusa da API, que não tem segundo pedido: a causa registrada é "recusa" (brief 030).
 
 | Pedido que falhou | Destino |
 |---|---|
@@ -802,7 +811,8 @@ O ensaio mede os tokens reais de cada tarefa e os grava no relatório.
 **Falhas:**
 - erro de rede, limite de uso ou serviço sobrecarregado: nova tentativa automática até 3 vezes, com espera crescente (30 segundos, 2 minutos, 8 minutos). Depois disso, a peça fica parada naquele passo, a pausa é registrada, e o próximo `avancar` tenta de novo;
 - resposta fora do formato: um novo pedido igual. Se a segunda também vier fora do formato, o destino segue 5.12.8, com a causa "formato" registrada;
-- resposta recusada pelo modelo (motivo de parada "recusa") ou cortada pelo teto de saída: tratada como resposta fora do formato.
+- resposta cortada pelo teto de saída: tratada como resposta fora do formato;
+- resposta recusada pela API (motivo de parada `refusal`): **não** há segundo pedido igual, porque ele é recusado e cobrado de novo. A peça vai direto ao destino de 5.12.8, como se o segundo pedido também tivesse falhado, e a recusa é registrada em `ocorrencias.jsonl` com a causa "recusa". No ensaio, a recusa reprova o fechamento como resposta fora do formato (brief 030).
 
 Nunca se conserta saída malformada com expressão regular.
 
@@ -812,7 +822,7 @@ A chave da API vem de variável de ambiente da máquina que roda a fábrica; nun
 
 O único arquivo que fala com o Ollama, na porta 11434 da própria máquina. **Modelo do MVP: `gemma3:27b`**, com a etiqueta completa e o digest no `config.toml` e sempre com o `num_ctx` explícito. Escolhido por ser bom em português, ser de outra família que não a do Claude e ser o modelo com que o plano estimou os tempos.
 
-Antes de cada uso, consulta o `porteiro` com `porteiro cabe <modelo> --porta 11434 --json` e traduz a resposta em três resultados: **rodou** (resposta 0); **esperou e rodou** ou **indisponível** (resposta 1: tenta de novo a cada minuto por até 15 minutos; se não couber, indisponível); **indisponível** (resposta 2 ou 3, falha do modelo, ou o comando `porteiro` ausente ou com erro). Não decide o que acontece com a peça: só informa o resultado. Nunca inicia, para ou descarrega o Ollama.
+Consulta o `porteiro` pelo comando completo, com os caminhos do `config.toml` (`/opt/homebrew/bin/python3 /Users/sidarta48/github/porteiro_local/bin/porteiro cabe <modelo> --porta 11434 --json`), **uma vez por comando da fábrica** (por `avancar`, inclusive quando ele também anda o banco e o teste), na primeira conferência local, e reusa a resposta nas peças seguintes daquele comando. Lê a resposta pelo campo `codigo_de_saida` do JSON, e não pelo código de saída do processo, e a traduz em três resultados: **rodou** (0); **esperou e rodou** ou **indisponível** (1: consulta de novo a cada minuto por até 15 minutos; se não couber, indisponível); **indisponível** (2; 3; saída que não é JSON ou sem o campo inteiro; porteiro ausente, com erro ou sem resposta em 30 segundos, que contam como 3; ou falha do modelo). Toda resposta 3 vira ocorrência em `ocorrencias.jsonl`, com a razão do JSON. As regras de 1 e 3 são exceções escritas ao padrão comum da máquina (`ESTADO_ATUAL_pet_sint.md`, seção 6). Depois de o porteiro responder 0, confere uma vez por comando, em `GET http://localhost:11434/api/tags`, que o modelo de nome igual à etiqueta tem o digest do `config.toml`; modelo ausente, digest diferente ou erro na consulta deixam o modelo indisponível pelo resto do comando, com ocorrência que mostra os dois valores (plano 15, §6.2: trocar de versão exige novo teste). Não decide o que acontece com a peça: só informa o resultado. Nunca inicia, para ou descarrega o Ollama.
 
 **Contexto:** antes de enviar, estima o tamanho do pedido de forma pessimista (o número de caracteres dividido por 3) e soma o teto de saída. Se passar do `num_ctx`, não envia, e o resultado é **indisponível, por contexto** (5.12.4). Resposta que o Ollama encerra por tamanho é tratada como resposta fora do formato. Nenhuma peça é conferida pela metade sem aviso. O esquema JSON vai no parâmetro de formato do Ollama.
 
