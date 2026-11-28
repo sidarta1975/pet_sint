@@ -24,7 +24,7 @@ Confira cada item. Se algum faltar, não comece.
 |---|---|---|
 | Código integrado ao ramo principal | No GitHub, o pedido de integração #2 aparece como "Merged" | A fazer |
 | Repositório atualizado no Mac, no ramo principal | Passo 1.1 abaixo | A fazer depois da integração |
-| Python 3.12 e as bibliotecas | O ambiente `.venv` da pasta `repositorio` | Pronto |
+| Python 3.12 e as bibliotecas | O ambiente `.venv` da pasta `~/github/pet_sint` | Pronto |
 | Bash 5 do Homebrew | `bash --version` mostra "5." | Pronto (5.3.20) |
 | Verificação completa verde no Mac | `scripts/verificar.sh` termina com "1180 passed" | Pronto; rodar de novo depois do passo 1.1 |
 | Chave da API | `echo ${ANTHROPIC_API_KEY:0:7}` mostra "sk-ant-" | A fazer |
@@ -36,7 +36,7 @@ Confira cada item. Se algum faltar, não comece.
 Abra o Terminal e rode, um de cada vez:
 
 ```
-cd ~/github/pet_sint/repositorio
+cd ~/github/pet_sint
 source .venv/bin/activate
 git checkout main
 git pull
@@ -48,7 +48,7 @@ O que cada um faz:
 - `source .venv/bin/activate` liga o Python 3.12 do projeto; o começo da linha passa a mostrar `(.venv)`.
 - `git checkout main` passa para o ramo principal.
 - `git pull` baixa o que estiver novo no GitHub.
-- `git status` precisa dizer "nothing to commit, working tree clean". **Se mostrar qualquer arquivo alterado, pare:** a fábrica recusa rodar com mudança pendente no código.
+- `git status` precisa dizer "nothing to commit, working tree clean". **Se mostrar qualquer arquivo alterado, pare:** a fábrica recusa rodar com mudança pendente no código. Os documentos do projeto guardados na mesma pasta (plano, arquitetura, lista de peças, `historico/` e `treinamento_llm_offline/`) ficam fora do git e não aparecem.
 
 Depois rode a verificação completa:
 
@@ -124,7 +124,7 @@ Qualquer uma dessas coisas invalida o ensaio.
 2. Interrompa o comando com Control+C; isso é seguro. A peça fica em pausa registrada, o que não invalida o ensaio.
 3. Reinicie o computador, que é operação normal.
 4. Confira com `ollama list` que o modelo voltou.
-5. Ative o ambiente de novo (`cd ~/github/pet_sint/repositorio` e `source .venv/bin/activate`) e rode `python -m fabrica avancar`. A peça continua de onde parou.
+5. Ative o ambiente de novo (`cd ~/github/pet_sint` e `source .venv/bin/activate`) e rode `python -m fabrica avancar`. A peça continua de onde parou.
 
 O reinício não zera a contagem dos 7 dias de espera, que corre desde a primeira queda naquela peça. Se o modelo não voltar, pare e leve o caso para a conversa do projeto.
 
@@ -141,10 +141,10 @@ A conta conta só o que a fábrica gastou, registrado em `saida/registro/chamada
 Na pasta do repositório, rode:
 
 ```
-zip -r ../ensaio_e01.zip saida/rodadas.json saida/registro saida/relatorios saida/cartoes
+zip -r ensaio_e01.zip saida/rodadas.json saida/registro saida/relatorios saida/cartoes
 ```
 
-Esse comando junta num arquivo só, `ensaio_e01.zip`, o registro do ensaio, os relatórios e os cartões respondidos. O arquivo fica em `~/github/pet_sint`, a pasta ligada à conversa, um nível acima do repositório. Nada mais da pasta `saida/` é necessário.
+Esse comando junta num arquivo só, `ensaio_e01.zip`, o registro do ensaio, os relatórios e os cartões respondidos. O arquivo fica em `~/github/pet_sint`, a pasta do projeto, ligada à conversa; o git não o vê. Nada mais da pasta `saida/` é necessário.
 
 Depois, avise na conversa do projeto. A leitura do resultado diz:
 - se o ensaio passou;
