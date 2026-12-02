@@ -34,6 +34,28 @@ O teste `testes/test_base.py::test_casos_base_validos` lia os rótulos em `lista
 
 **Prova na cópia limpa:** os arquivos do git, mais o teste corrigido, foram copiados para uma pasta à parte, sem a lista consolidada, e lá passaram 1320 testes. O gate da pasta do projeto também está verde (saída abaixo).
 
+## Correção depois da primeira execução no Mac (2026-12-02)
+
+**O erro.** Ao rodar `uv run python -m fabrica base --rodada b01 --casos B01,B03,B11`, o SDK da Anthropic recusou a chamada em `ApiClaude.coletar`, no `messages.create`, com "ValueError: Streaming is required for operations that may take longer than 10 minutes". A tarefa `base_redacao` tem teto de saída de 32000 tokens, e o SDK exige streaming quando estima mais de 10 minutos, o que acontece acima de cerca de 21 mil tokens. Nada foi enviado nem cobrado.
+
+**A correção**, autorizada pelo responsável em 02/12/2026, que liberou a alteração de `fabrica/comum/api_claude.py` e dos clientes falsos dos testes, só no que ela pede:
+
+- **Envio por streaming:** `ApiClaude.coletar` envia, para todas as tarefas, por `with messages.stream(model, max_tokens, messages, output_config) as fluxo: fluxo.get_final_message()`, com os mesmos parâmetros de antes. A mensagem devolvida é a mesma `Message` de antes. Continuam iguais a resposta gravada, a situação, os tokens, o registro de custo e as novas tentativas, com o tempo limite no envio tratado como antes.
+- **Sem atalhos:** nenhum tempo limite explícito foi passado, e o teto de 32000 não mudou.
+- **Clientes falsos:** os seis clientes falsos (`test_api_claude`, `test_fichas`, `test_estado`, `test_erros_opus`, `test_integracao` e `test_base`) herdam `ComFluxo`, do apoio novo `testes/apoio_api.py`. Ele responde a `messages.stream(...)` com um contexto cujo `get_final_message()` devolve a mensagem do `create` de cada cliente. O `create` é procurado na hora da chamada, então os testes que trocam o `create` continuam valendo.
+- **Teste novo:** `test_teto_de_32000_coleta_por_stream_e_nunca_por_create`, em `testes/test_api_claude.py`. Com o teto de 32000 da `base_redacao`, a coleta usa `messages.stream` e nunca `messages.create`, e a resposta gravada é igual à que o caminho de antes gravaria com a mesma mensagem.
+- **Retomada:** gravar de novo o pedido já gravado devolve o mesmo arquivo, sem criar outro, e a coleta o envia. É o caso do pedido de B01, versão 1, que ficou gravado no Mac sem resposta: a próxima execução o envia.
+
+**Testes.** `scripts/verificar.sh` passou com **1321 testes**. Numa cópia só com os arquivos do git, mais o `testes/apoio_api.py` novo e sem os documentos de fora do git, também passaram 1321.
+
+```
+$ scripts/verificar.sh
+======================= 1321 passed in 107.27s (0:01:47) =======================
+
+$ (cópia só com os arquivos do git) uv run pytest testes -q
+1321 passed in 110.33s (0:01:50)
+```
+
 ## Como o responsável roda
 
 No Terminal do Mac, depois que o ramo `base-032`, com os briefs 032 e 033, estiver integrado em `main`:
@@ -156,13 +178,21 @@ Brief 033: catálogo de elementos e banco de exemplos na base de petições-mode
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-- Lista de arquivos para `git add` e texto do commit: a correção antes da integração.
+- Arquivos da correção antes da integração (commits `6ca21b6`, código, e `00353cb`, documentos): `testes/test_base.py` e este relatório.
+- Lista de arquivos para `git add` e texto do commit: a correção depois da primeira execução no Mac.
 
 ```
+fabrica/comum/api_claude.py
+testes/apoio_api.py
+testes/test_api_claude.py
 testes/test_base.py
+testes/test_erros_opus.py
+testes/test_estado.py
+testes/test_fichas.py
+testes/test_integracao.py
 docs/docs/doc_033_catalogo_e_banco_de_exemplos_2026-12-02.md
 
-Brief 033: rótulos do teste da base lidos de dados/catalogo/tipos.json
+Brief 033: envio à API por streaming (teto de 32000 da base_redacao)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
