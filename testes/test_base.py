@@ -26,6 +26,7 @@ from fabrica.comum.formatos import (
     ROTULO_POR_NOME,
     CasoBase,
     CasosBase,
+    CatalogoTipos,
     FichaEscolha,
     Pedido,
 )
@@ -562,14 +563,17 @@ def test_casos_base_validos() -> None:
     lidos = CasosBase.model_validate_json((RAIZ / "dados/base/casos_base.json").read_text("utf-8"))
     assert lidos.versao == "2026-12-01"
     assert [c.id for c in lidos.casos] == [f"B{n:02d}" for n in range(1, 21)]
-    lista = (RAIZ / "lista_consolidada_pecas_processuais_2026-11-21.md").read_text("utf-8")
-    linhas = {linha.strip() for linha in lista.splitlines()}
+    # Os rótulos exatos da lista consolidada, pelo catálogo de tipos, que está no git.
+    tipos = CatalogoTipos.model_validate_json(
+        (RAIZ / "dados/catalogo/tipos.json").read_text("utf-8")
+    )
+    rotulos = {t.rotulo for t in tipos.tipos}
     lida = config.carregar(Arquivos(RAIZ))
     referencias = lida.geral.referencias_legais
     alcada = referencias.salario_minimo_centavos * referencias.alcada_em_salarios_minimos
     assert alcada == 6_484_000
     for caso in lidos.casos:
-        assert f"- {caso.rotulo}" in linhas, caso.id
+        assert caso.rotulo in rotulos, caso.id
         assert ROTULO_POR_NOME[caso.tipo] == caso.rotulo, caso.id
         assert caso.area == "Consumidor"
         if caso.tipo == "peticao_inicial_jec":
