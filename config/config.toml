@@ -58,6 +58,14 @@ teto_saida_tokens = 8000   # PLANO §3.1; ARQUITETURA §7.1
 modelo = "sonnet"   # PLANO §3.1; ARQUITETURA §7.1
 esforco = "medium"   # PLANO §3.1; ARQUITETURA §7.1
 teto_saida_tokens = 8000   # PLANO §3.1; ARQUITETURA §7.1
+[tarefas.base_redacao]
+modelo = "opus"   # brief 032, decisão 3
+esforco = "high"   # brief 032, decisão 3
+teto_saida_tokens = 32000   # brief 032: raciocínio alto e peça inteira
+[tarefas.base_conferencia]
+modelo = "opus"   # brief 032, decisão 3
+esforco = "high"   # brief 032: a base serve de modelo para tudo
+teto_saida_tokens = 16000   # brief 032
 
 [api]
 modo_chamada = "uma_a_uma"               # ARQUITETURA §2.1

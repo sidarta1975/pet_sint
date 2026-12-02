@@ -19,6 +19,7 @@ from typing import Any
 import anthropic
 
 from fabrica import (
+    base,
     erros_plantados,
     estado,
     estruturas,
@@ -356,8 +357,39 @@ def comando_testar(argumentos: Sequence[str], servicos: Servicos, ler_linha: Ler
     return 0
 
 
+def comando_base(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha) -> int:
+    """Escreve e confere a base de petições-modelo, fora da esteira (brief 032)."""
+    opcoes = _opcoes(argumentos, ["--rodada", "--casos"])
+    uso = "uso: python -m fabrica base --rodada bNN [--casos B01,B11]"
+    if opcoes is None or "--rodada" not in opcoes:
+        print(uso, file=sys.stderr)
+        return 2
+    casos = opcoes["--casos"].split(",") if "--casos" in opcoes else None
+    try:
+        execucao = base.rodar(opcoes["--rodada"], casos, servicos, avisar=avisar)
+    except base.ErroBase as erro:
+        print(f"base recusado: {erro}", file=sys.stderr)
+        print(uso, file=sys.stderr)
+        return 2
+    except ErroApi as erro:
+        print(f"base parou: {erro}", file=sys.stderr)
+        return 2
+    if execucao.parada is not None:
+        print(
+            f"parado ({execucao.parada}): rode o mesmo comando de novo para retomar; "
+            "o que já foi feito não é pedido de novo.",
+            file=sys.stderr,
+        )
+        return 1
+    aprovadas = sum(d.situacao == "aprovada" for d in execucao.desfechos.values())
+    print(f"base: {aprovadas} aprovada(s) de {len(execucao.desfechos)} caso(s).")
+    print(f"relatório em {execucao.relatorio}")
+    return 0
+
+
 COMANDOS: dict[str, Comando] = {
     "avancar": comando_avancar,
+    "base": comando_base,
     "erros": comando_erros,
     "ensaio": comando_ensaio,
     "fichas": comando_fichas,

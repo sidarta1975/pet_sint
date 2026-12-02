@@ -191,6 +191,8 @@ Tarefa = Literal[
     "copia_com_erro",
     "verificacao_copia",
     "conferente_local",
+    "base_redacao",  # brief 032
+    "base_conferencia",  # brief 032
 ]
 
 ROTULO_POR_NOME: dict[str, str] = {
@@ -1304,6 +1306,114 @@ class Metadados(Modelo):
 
 
 # ---------------------------------------------------------------------------
+# Base de petições-modelo (brief 032), fora da esteira
+# ---------------------------------------------------------------------------
+
+ItemConferenciaBase = Literal[
+    "cabimento",
+    "competencia_enderecamento",
+    "prazo_e_momento",
+    "legitimidade",
+    "pedidos",
+    "fundamento",
+    "coerencia",
+    "pecas_anteriores",
+    "argumentacao_suficiente",
+    "texto_generico",
+    "campos_padrao",
+    "tese_serve_aos_fatos",
+    "descricao_de_uso",
+]
+CausaDescarteBase = Literal["formato", "recusa", "conteúdo"]
+
+
+class CasoBase(Modelo):
+    id: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    tipo: NomeCurto
+    rotulo: RotuloTipo
+    area: str
+    materia: str
+    tese: str
+    rito: str
+    polo: str
+    situacao_de_fato: str
+    pedidos_esperados: list[str]
+    complexidade: Complexidade
+    estilo: Estilo
+    peca_anterior: str | None
+
+
+class CasosBase(Modelo):
+    versao: str
+    casos: list[CasoBase]
+
+
+class CamposPadrao(Modelo):
+    campos: list[str]
+    prefixo_livre: list[str]
+
+
+class RespostaBase(Modelo):
+    peticao: str
+    quando_usar: str
+    quando_nao_usar: str
+    fatos_a_substituir: list[str]
+    pedidos: list[str]
+
+
+class ItemBase(Modelo):
+    item: ItemConferenciaBase
+    resposta: RespostaItem
+    trecho: str
+
+
+class CitacaoConferidaBase(Modelo):
+    pergunta: str
+    resposta: RespostaItem
+    trecho: str
+
+
+class RespostaConferenciaBase(Modelo):
+    itens: list[ItemBase]
+    citacoes: list[CitacaoConferidaBase]
+
+
+class FichaEscolha(Modelo):
+    id: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    tipo: NomeCurto
+    rotulo: RotuloTipo
+    area: str
+    materia: str
+    tese: str
+    rito: str
+    polo: str
+    situacao_de_fato: str
+    quando_usar: str
+    quando_nao_usar: str
+    fatos_a_substituir: list[str]
+    pedidos: list[str]
+    versao_aprovada: int
+    rodada: str
+
+
+class ResultadoProgramaBase(Modelo):
+    """`<id>_v<k>_programa.json`: o que o programa achou na petição (brief 032)."""
+
+    divergencias: list[Divergencia]
+    perguntas: list[str]
+
+
+class DesfechoBase(Modelo):
+    """`<id>_desfecho.json`: o caso concluído; com ele, a retomada pula o caso (brief 032)."""
+
+    id: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    situacao: Literal["aprovada", "descartada"]
+    versao: int | None
+    causa: CausaDescarteBase | None
+    motivo: str | None
+
+
+# ---------------------------------------------------------------------------
 # Esquema das respostas estruturadas
 # ---------------------------------------------------------------------------
 
@@ -1317,6 +1427,8 @@ MODELOS_RESPOSTA: dict[str, type[Modelo]] = {
     "RespostaDesempate": RespostaDesempate,
     "RespostaCopiaOpus": RespostaCopiaOpus,
     "RespostaVerificacao": RespostaVerificacao,
+    "RespostaBase": RespostaBase,  # brief 032
+    "RespostaConferenciaBase": RespostaConferenciaBase,  # brief 032
 }
 
 
@@ -1388,6 +1500,8 @@ class ConfigTarefas(Modelo):
     conferencia_opus: ConfigTarefa
     copia_com_erro: ConfigTarefa
     verificacao_copia: ConfigTarefa
+    base_redacao: ConfigTarefa  # brief 032
+    base_conferencia: ConfigTarefa  # brief 032
 
 
 class ConfigApi(Modelo):
