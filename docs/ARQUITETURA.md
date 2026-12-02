@@ -5,6 +5,7 @@ Uma etapa, um módulo: cada módulo lê o que o anterior gravou em `saida/` e gr
 > Cada afirmação deste documento tem de ser verdadeira hoje. Afirmação superada é corrigida ou removida, nunca deixada como atual.
 > Fonte: "arquitetura mvp peticoes sinteticas v10 2026-11-21.md". Onde este documento acrescenta algo à v10, o acréscimo vem marcado como **acréscimo do método**: são as peças do método de trabalho (gate, script de entrega, trava, testes que faltavam) e uma correção de ordem (seção 1.4).
 > Rótulos de tipo de peça: sempre os exatos da "Lista consolidada pecas processuais 2026 11 21.md".
+> **Versão 12 (2026-12-01, brief 032):** comando `base`, fora da esteira, que escreve e confere a base de petições-modelo pelo Opus; exceção à §7, só para ele, porque `base.py` chama `coletar` diretamente.
 > **Versão 11 (2026-11-28, brief 030):** regras em `AGENTS_pet_sint.md`, lidas pelo `CLAUDE.md`; estado em `ESTADO_ATUAL_pet_sint.md` e `CONTEXT_pet_sint.md`; ambiente pelo `uv`; entrega em dois commits; recusa da API sem segundo pedido (7.1, 5.12.8); porteiro pelo comando completo, lido do JSON, uma vez por comando, com 30 segundos de tempo limite, e o digest do modelo conferido no Ollama (7.2).
 
 ---
@@ -818,6 +819,8 @@ Nunca se conserta saída malformada com expressão regular.
 
 A chave da API vem de variável de ambiente da máquina que roda a fábrica; nunca fica no repositório.
 
+**Exceção do comando `base` (brief 032):** `coletar` é chamado só pelo `estado.py`, salvo em `fabrica/base.py`, que chama `gravar_pedido`, `gravar_pedido_igual` e `coletar` diretamente, fora da esteira (seção 7.5). A exceção vale só para esse comando.
+
 ### 7.2 Modelo local (`modelo_local.py`)
 
 O único arquivo que fala com o Ollama, na porta 11434 da própria máquina. **Modelo do MVP: `gemma3:27b`**, com a etiqueta completa e o digest no `config.toml` e sempre com o `num_ctx` explícito. Escolhido por ser bom em português, ser de outra família que não a do Claude e ser o modelo com que o plano estimou os tempos.
@@ -838,6 +841,18 @@ Lê e grava os arquivos de `saida/`, com os nomes padronizados e a gravação at
 
 **`config.py`** — Lê o `config.toml` e o `gasto.toml` uma vez e entrega os valores aos demais módulos. Se faltar um valor obrigatório, para antes de gastar qualquer chamada.
 
+### 7.5 Base de petições-modelo (`base.py`, brief 032)
+
+Comando fora da esteira, que não passa pelo `estado.py` nem pelo congelamento. Lê `dados/base/casos_base.json` (20 casos) e `dados/base/campos_padrao.json` e grava tudo em `saida/base/<rodada>/`, sem sobrescrever. Para cada caso, nesta ordem:
+
+1. **Redação** (versão k, a partir de 1): pedido da tarefa `base_redacao` (Opus, esforço alto), formato `RespostaBase`, com as partes `instrucoes` (`instrucoes/base_redacao.md`), `estrutura` (a estrutura montada do tipo e a lista de campos padrão), `trecho` (o trecho da tabela do tipo), `ficha` (o caso em JSON) e, da versão 2 em diante, `motivo`. Fora do formato ou cortada: um `t2` igual; falhando de novo, descarte com a causa "formato". Recusa: descarte na hora, com a causa "recusa", sem `t2`.
+2. **Programa**, sobre a petição: dado de identificação fora de colchetes (CPF, CNPJ, número de processo, CEP, telefone, e-mail, OAB com número, data em algarismos ou por extenso); citação fora da tabela (`citacoes.conferir`); termo de lei revogada (`regras.termos_inequivocos`). Grava `<id>_v<k>_programa.json`.
+3. **Conferência**, mesmo com o programa reprovando: pedido da tarefa `base_conferencia` (Opus, esforço alto), formato `RespostaConferenciaBase`, com os itens que se aplicam (`pecas_anteriores` só com peça anterior) e as perguntas de citação. Resposta sem exatamente os itens pedidos ou sem uma resposta por pergunta conta como fora do formato.
+4. **Decisão**: aprovada só sem achado do programa e com tudo `passa`. Reprovada na versão 1, refaz com o motivo; na versão 2, descarte com a causa "conteúdo".
+5. **Aprovada**: `aprovadas/<id>.md` (a marca "DOCUMENTO SINTÉTICO — FICTÍCIO" na primeira linha, inserida pelo programa, uma linha em branco e a petição sem mudança) e `aprovadas/<id>_ficha_escolha.json` (`FichaEscolha`).
+6. **Desfecho** em `<id>_desfecho.json`: com ele, o caso não é pedido de novo (retomada). Pausa da API ou corte de gasto param o comando, que retoma do ponto em que parou.
+7. **Relatório** no fim: `relatorio.md` (numa execução seguinte da mesma rodada, `relatorio_2.md` e assim por diante), com uma linha por caso, o custo da rodada somado de `chamadas.jsonl` e 5 aprovadas sorteadas com a semente 32.
+
 ---
 
 ## 8. Interface: comandos
@@ -857,6 +872,7 @@ Um só ponto de entrada: `python -m fabrica <comando>`. `fabrica/__main__.py` n�
 | `python -m fabrica publicar --rodada <rodada>` | Monta o pacote das peças publicáveis da rodada em `saida/pacotes/<tipo>/` (`.md`, `.json` com os metadados, `.docx` com a marca no rodapé e nas propriedades, e o índice `indice_<rodada>.md`); recusa se alguma peça não traz a marca no rascunho. No ensaio, as três peças, qualquer que seja o veredito, em `saida/pacotes/ensaio_<rodada>/<tipo>/`. Construído no brief 020 |
 | `python -m fabrica relatorio --rodada <rodada>` | Grava `saida/relatorios/relatorio_mvp.md` (no ensaio, `relatorio_<rodada>.md`, com o aviso "ensaio: sem valor de medida") com cada item de 5.11 e cada critério da seção 6; não regrava um relatório que já existe. O relatório só descreve e marca: a decisão de escalar é do responsável. Construído no brief 023 |
 | `python -m fabrica ensaio --fechar <rodada>` | Aplica a regra de 5.12.1: confere as três peças de ficha a pacote, os erros em miniatura, o formato, o congelamento e o contexto do modelo local; se tudo passa, grava `ensaio_aprovado` e `aprovado_em` em `saida/rodadas.json`; senão, mostra cada motivo e não grava nada. Construído no brief 023 |
+| `python -m fabrica base --rodada bNN [--casos B01,B11]` | Escreve e confere pelo Opus a base de petições-modelo, fora da esteira (seção 7.5); retomável. Construído no brief 032 |
 | Um comando para cada um dos demais fluxos de 1.4 | Preparação, ensaio, erros plantados, teste dos conferentes, publicação e relatório. O nome de cada um é fixado no brief da fase que constrói o módulo e registrado aqui no mesmo brief |
 
 **Rede:** a fábrica não escuta em nenhuma porta. Só faz conexões de saída para a API da Claude e para o Ollama em `127.0.0.1:11434`.

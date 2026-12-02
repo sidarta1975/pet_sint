@@ -2,7 +2,7 @@
 
 **Nome do arquivo:** `ESTADO_ATUAL_pet_sint.md`.
 
-**Versão:** 1 · **Data:** 2026-11-28 · **Medido em:** 2026-11-28
+**Versão:** 2 · **Data:** 2026-12-01 · **Medido em:** 2026-12-01
 
 Situação de hoje. Cada versão nova substitui esta; as anteriores ficam no histórico do git. Todo número vem com a data da medição. Substitui, desde o brief 030, as seções vivas de `docs/PLAN.md`, que fica no lugar só porque testes e briefs antigos o citam. O histórico dos briefs está em `CONTEXT_pet_sint.md`.
 
@@ -14,20 +14,22 @@ A fábrica (`python -m fabrica`) gera petições fictícias do direito brasileir
 
 | Peça | Onde está | Estado | Medição |
 |---|---|---|---|
-| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Pronta para o ensaio, ainda não rodado | 34 arquivos de código no mypy (2026-11-28) |
-| Gate | `scripts/verificar.sh` | Em uso | 1231 testes passando no Mac (2026-11-28, brief 030) |
+| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Ensaio `e01` rodado em 2026-11-28: 42 chamadas, US$ 0,67; as três peças descartadas na terceira versão, sobretudo pelas regras de comparação de forma (`saida/conferencias/e01_*_v3.json`, no Mac) | 35 arquivos de código no mypy (2026-12-01) |
+| Base de petições-modelo: comando `base`, fora da esteira | `fabrica/base.py`, `dados/base/`, `instrucoes/base_*.md` | Construído no brief 032; espera o responsável rodar | 20 casos (2026-12-01) |
+| Gate | `scripts/verificar.sh` | Em uso | 1288 testes passando no Mac (2026-12-01, brief 032) |
 | Entrega | `scripts/entregar.sh <NNN>` e `scripts/entregar.sh --documentos` | Em uso | Dois commits por brief, código e documentos (brief 030) |
 | Ambiente do Python | `uv.lock`, `.python-version`; `uv sync` recria o `.venv` | Em uso | Python 3.12.14 (2026-11-28) |
 | Dados aprovados | `dados/` | Aprovados; textos de lei conferidos | 56 dispositivos na tabela de normas (2026-11-28, brief 028) |
-| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 7 arquivos |
+| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 9 arquivos (2026-12-01) |
 | Roteiro do ensaio | `docs/roteiros/roteiro_ensaio_2026-11-21.md` | Pronto | — |
 
 ## 3. Em andamento
 
 | O quê | Brief | Situação |
 |---|---|---|
-| Adaptação aos padrões da máquina e correções do teste real | 030 | Executado em 2026-11-28, no ramo `auditoria-029` |
-| Ensaio de três peças | 024 | Espera o responsável |
+| Base de 20 petições-modelo pelo Opus | 032 | Executado em 2026-12-01, no ramo `base-032`; espera a integração e o responsável rodar o comando `base` |
+| Base de petições (versão anterior) | 031 | Escrito e não executado, substituído pelo 032 |
+| Ensaio de três peças | 024 | Rodado (`e01`, 2026-11-28); as três peças descartadas na terceira versão |
 
 Linhas que vinham de `docs/PLAN.md`, Doing:
 
@@ -65,6 +67,19 @@ Briefs previstos pela ordem de construção (PLANO, seção 4). Ainda não escri
 - 025 · Rodada do MVP: roteiro para o responsável e leitura do relatório (Fase 13) · não iniciado · — · —
 
 ## 5. Decisões em vigor
+
+Decisões do responsável de 2026-12-01, aplicadas pelo brief 032:
+
+1. **Petição sintética é peça-modelo.** Um agente de IA recebe o caso do usuário, escolhe na base a petição-modelo mais próxima e a adapta. O valor está nos fatos de exemplo, na tese, nos fundamentos e nos pedidos.
+2. **Todo dado de identificação é campo padrão**, em maiúsculas entre colchetes: nomes e qualificação das partes; CPF, CNPJ e endereço; cidade, comarca e juízo; número do processo; datas e local; nome do advogado e OAB. Valores em dinheiro, durações e quantidades continuam concretos.
+3. **A base de 20 é escrita direto pelo Opus**, numa chamada por petição, com esforço alto, fora da esteira. Outra chamada do Opus, separada, confere. Reprovada, a peça é refeita uma vez; reprovada de novo, é descartada.
+4. **As regras do programa só reprovam erro objetivo:** dado de identificação fora de campo padrão; citação fora da tabela de leis conferida; termo de lei revogada. Nenhuma comparação de forma.
+5. **A marca "DOCUMENTO SINTÉTICO — FICTÍCIO" é inserida pelo programa** na primeira linha do arquivo gravado. Nunca é pedida ao modelo e nunca reprova.
+6. **Cada petição aprovada sai com a ficha de escolha:** tipo, área, matéria, tese, situação de fato, rito, polo, pedidos, quando usar, quando não usar e os fatos a substituir.
+7. **Os 20 casos são os de `dados/base/casos_base.json`:** 10 petições iniciais em juizado especial cível, 6 embargos de declaração e 4 manifestações sobre aviso de recebimento negativo.
+
+Decisões anteriores:
+
 
 - O modelo local continua o `gemma3:27b`, na porta 11434; ocupa cerca de 22 GB num teto de 26 GB, e o porteiro diz a cada `avancar` se cabe (2026-11-28, brief 030, decisão 1).
 - Recusa da API (`stop_reason: refusal`): não se faz o segundo pedido igual; a peça vai direto ao destino de §5.12.8, com a causa "recusa" registrada (2026-11-28, brief 030, decisão 4).
@@ -121,6 +136,10 @@ As regras do executor estão em `AGENTS_pet_sint.md`. Exceções ao padrão comu
 - **instrucoes/** — Parece prático escrever o texto enviado ao modelo dentro do módulo que faz o pedido. O texto escaparia do congelamento, que só calcula a impressão digital da pasta `instrucoes/`, e a versão gravada em cada peça não diria nada. Em vez disso: cada instrução num arquivo de `instrucoes/`, criado pelo brief do módulo que a usa, e lido pelo código. Origem: revisão da fila de briefs, 2026-11-21.
 
 ## 7. Pendências
+
+Pendências de Sidarta Borges abertas pelo brief 032 (2026-12-01):
+
+- **Aceitar o pedido de integração do ramo `base-032` em `main`** e depois rodar `python -m fabrica base --rodada b01 --casos B01,B11` (cerca de US$ 1); se os dois saírem bem, `python -m fabrica base --rodada b01`. Roteiro no relatório do 032.
 
 Pendências de Sidarta Borges, como estavam em `docs/PLAN.md`:
 
