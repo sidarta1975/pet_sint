@@ -34,6 +34,7 @@ from fabrica.comum.gasto import ControleGasto
 from fabrica.comum.modelo_local import ModeloLocal
 from fabrica.comum.registro import Registro
 from fabrica.estado import Servicos
+from testes.apoio_api import ComFluxo
 from testes.test_api_claude import erro_rede, mensagem
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -166,7 +167,7 @@ def malformada() -> Resposta:
     return lambda argumentos: mensagem("isto não é JSON")
 
 
-class ApiDeTeste:
+class ApiDeTeste(ComFluxo):
     """No lugar do pacote anthropic: uma fila de respostas por tarefa; vazia, responde bem."""
 
     def __init__(self) -> None:
