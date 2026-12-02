@@ -7,6 +7,14 @@ separada, confere (tarefa `base_conferencia`). A versão reprovada é refeita um
 vez, com o motivo; reprovada de novo, o caso é descartado. A aprovada é gravada
 com a marca na primeira linha e com a ficha de escolha.
 
+Brief 033: o redator recebe as fichas do catálogo de elementos do tipo e os exemplos
+do banco, marca cada parte da peça com o código do elemento e decide, para cada
+exemplo, usar, adaptar ou recusar. O programa confere a marcação antes das regras do
+032, que rodam sobre o texto sem marcadores. Cada parte da peça aprovada entra no
+banco (`saida/banco_exemplos/`), logo depois da gravação da aprovada e antes do caso
+seguinte. `--reprovar` retira do banco as partes de uma peça que o responsável
+reprovar, sem chamar a API.
+
 Exceção declarada à ARQUITETURA §7, só para este comando: este módulo chama
 `gravar_pedido`, `gravar_pedido_igual` e `coletar` diretamente, fora do `estado.py`.
 Tudo vai para `saida/base/<rodada>/`, nada é sobrescrito, e o comando é retomável:
@@ -23,7 +31,7 @@ from pathlib import PurePosixPath
 
 from pydantic import BaseModel, ValidationError
 
-from fabrica import estruturas
+from fabrica import elementos, estruturas
 from fabrica.comum.api_claude import RESPOSTAS, ApiClaude
 from fabrica.comum.arquivos import Arquivos
 from fabrica.comum.formatos import (
@@ -31,13 +39,22 @@ from fabrica.comum.formatos import (
     CamposPadrao,
     CasoBase,
     CasosBase,
+    CatalogoElementos,
     CatalogoTipos,
     DesfechoBase,
     Divergencia,
+    EventoBanco,
+    EventoExemplo,
+    ExemploElemento,
     Familia,
     FichaEscolha,
     ItemConferenciaBase,
+    MapaTipo,
+    MapaTipos,
+    OferecidosBase,
     Perfil,
+    RecusaExemplo,
+    RecusasIgnoradasBase,
     Resposta,
     RespostaBase,
     RespostaConferenciaBase,
@@ -48,7 +65,15 @@ from fabrica.comum.formatos import (
 from fabrica.conferencia import citacoes, regras
 from fabrica.estado import Servicos
 
-__all__ = ["DesfechoBase", "ErroBase", "Execucao", "campos_fora", "itens_da_conferencia", "rodar"]
+__all__ = [
+    "DesfechoBase",
+    "ErroBase",
+    "Execucao",
+    "campos_fora",
+    "itens_da_conferencia",
+    "reprovar",
+    "rodar",
+]
 
 PASTA = "saida/base"
 CASOS = "dados/base/casos_base.json"
@@ -81,6 +106,7 @@ ITENS: tuple[ItemConferenciaBase, ...] = (
     "campos_padrao",
     "tese_serve_aos_fatos",
     "descricao_de_uso",
+    "elementos",  # brief 033: pedido em todos os casos
 )
 
 # Dado de identificação procurado fora de colchetes (brief 032, passo 2).
@@ -127,6 +153,12 @@ class _Contexto:
     termos: TermosInequivocos
     campos: CamposPadrao
     catalogo: CatalogoTipos
+    catalogo_elementos: CatalogoElementos
+    mapa: MapaTipos
+    banco: elementos.Banco
+
+    def mapa_do_tipo(self, tipo: str) -> MapaTipo:
+        return elementos.mapa_do_tipo(self.mapa, tipo)
 
     @property
     def pasta(self) -> str:
@@ -181,8 +213,21 @@ def campos_fora(texto: str) -> list[Divergencia]:
     return achados
 
 
-def _programa(peticao: str, ctx: _Contexto) -> ResultadoProgramaBase:
-    divergencias = campos_fora(peticao)
+def _programa(
+    peticao: str, caso: CasoBase, oferecidos: Sequence[ExemploElemento], ctx: _Contexto
+) -> ResultadoProgramaBase:
+    # Brief 033: primeiro a marcação; as regras do 032 rodam sobre o texto sem marcadores.
+    divergencias = [
+        Divergencia(regra="elementos: marcação", extraido=frase, ficha="catálogo de elementos")
+        for frase in elementos.conferir_marcadores(
+            elementos.ler_marcadores(peticao),
+            ctx.mapa_do_tipo(caso.tipo),
+            {e.id: e.codigo for e in oferecidos},
+            ctx.catalogo_elementos,
+        )
+    ]
+    peticao = elementos.sem_marcadores(peticao)
+    divergencias += campos_fora(peticao)
     conferidas = citacoes.conferir(peticao, ctx.tabela)
     if conferidas.item.resposta == "nao_passa":
         divergencias += conferidas.item.divergencias
@@ -230,6 +275,39 @@ def _trecho(caso: CasoBase, ctx: _Contexto) -> str:
         geral.trecho.teto_tokens,
         geral.modelo_local.divisor_caracteres_por_token,
     ).texto
+
+
+def _fichas(caso: CasoBase, ctx: _Contexto) -> str:
+    return elementos.fichas_em_markdown(ctx.mapa_do_tipo(caso.tipo), ctx.catalogo_elementos)
+
+
+def _oferecidos(caso: CasoBase, versao: int, ctx: _Contexto) -> list[ExemploElemento]:
+    """Os exemplos escolhidos no primeiro pedido do caso; a versão 2 recebe os mesmos.
+
+    Gravados em `<id>_v<k>_oferecidos.json` antes do pedido: a retomada lê o arquivo e
+    não escolhe de novo.
+    """
+    arquivos = ctx.servicos.arquivos
+    caminho = f"{ctx.pasta}/{caso.id}_v{versao}_oferecidos.json"
+    if arquivos.existe(caminho):
+        ids = arquivos.ler_json(caminho, OferecidosBase).exemplos
+    else:
+        if versao == 1:
+            escolhidos = ctx.banco.escolher(caso.tipo, caso.materia, ctx.mapa_do_tipo(caso.tipo))
+            ids = [e.id for lista in escolhidos.values() for e in lista]
+        else:
+            primeiro = f"{ctx.pasta}/{caso.id}_v1_oferecidos.json"
+            ids = arquivos.ler_json(primeiro, OferecidosBase).exemplos
+        arquivos.gravar_json(caminho, OferecidosBase(exemplos=list(ids)))
+    lidos = [ctx.banco.exemplo(i) for i in ids]
+    return [e for e in lidos if e is not None]
+
+
+def _banco_markdown(oferecidos: Sequence[ExemploElemento], ctx: _Contexto) -> str:
+    agrupados: dict[str, list[ExemploElemento]] = {}
+    for e in oferecidos:
+        agrupados.setdefault(e.codigo, []).append(e)
+    return elementos.banco_em_markdown(agrupados, ctx.banco, ctx.catalogo_elementos)
 
 
 def _ficha(caso: CasoBase) -> str:
@@ -316,12 +394,20 @@ def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
     arquivos = ctx.servicos.arquivos
     peca = f"{ctx.rodada}_{caso.id}"
     instrucao = arquivos.ler_texto(INSTRUCAO_REDACAO)
-    estrutura = _estrutura_markdown(caso, ctx) + "\n" + _lista_de_campos(ctx.campos)
+    fichas = _fichas(caso, ctx)
+    estrutura = _estrutura_markdown(caso, ctx) + "\n" + _lista_de_campos(ctx.campos) + "\n" + fichas
     trecho = _trecho(caso, ctx)
     ficha = _ficha(caso)
     motivo: str | None = None
     for versao in range(1, VERSOES + 1):
-        partes = {"instrucoes": instrucao, "estrutura": estrutura, "trecho": trecho, "ficha": ficha}
+        oferecidos = _oferecidos(caso, versao, ctx)
+        partes = {
+            "instrucoes": instrucao,
+            "estrutura": estrutura,
+            "trecho": trecho,
+            "ficha": ficha,
+            "conteudo": _banco_markdown(oferecidos, ctx),
+        }
         if motivo is not None:
             partes["motivo"] = motivo
         pedido = ctx.api.gravar_pedido(
@@ -335,7 +421,7 @@ def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
         if arquivos.existe(caminho_programa):
             programa = arquivos.ler_json(caminho_programa, ResultadoProgramaBase)
         else:
-            programa = _programa(redigida.peticao, ctx)
+            programa = _programa(redigida.peticao, caso, oferecidos, ctx)
             arquivos.gravar_json(caminho_programa, programa)
 
         pedido = ctx.api.gravar_pedido(
@@ -345,7 +431,7 @@ def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
             TAREFA_CONFERENCIA,
             {
                 "instrucoes": arquivos.ler_texto(INSTRUCAO_CONFERENCIA),
-                "estrutura": _estrutura_conferencia(caso, programa.perguntas),
+                "estrutura": _estrutura_conferencia(caso, programa.perguntas) + "\n" + fichas,
                 "trecho": trecho,
                 "ficha": ficha,
                 "conteudo": redigida.model_dump_json(indent=2),
@@ -365,9 +451,11 @@ def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
         )
         if aprovada:
             _gravar_aprovada(caso, versao, redigida, ctx)
+            _atualizar_banco(caso, versao, redigida, oferecidos, ctx)
             return DesfechoBase(
                 id=caso.id, situacao="aprovada", versao=versao, causa=None, motivo=None
             )
+        _erros_apontados(caso, versao, redigida, oferecidos, conferida, ctx)
         motivo = _motivo(programa, conferida)
     return _descarte(caso, VERSOES, _Descarte("conteúdo", motivo or ""))
 
@@ -387,7 +475,11 @@ def _gravar_aprovada(caso: CasoBase, versao: int, redigida: RespostaBase, ctx: _
     pasta = f"{ctx.pasta}/aprovadas"
     caminho = f"{pasta}/{caso.id}.md"
     if not arquivos.existe(caminho):
-        arquivos.gravar_texto(caminho, f"{MARCA}\n\n{redigida.peticao}")
+        texto = elementos.sem_marcadores(redigida.peticao)
+        arquivos.gravar_texto(caminho, f"{MARCA}\n\n{texto}")
+    marcada = f"{pasta}/{caso.id}_marcada.md"
+    if not arquivos.existe(marcada):
+        arquivos.gravar_texto(marcada, f"{MARCA}\n\n{redigida.peticao}")
     caminho_ficha = f"{pasta}/{caso.id}_ficha_escolha.json"
     if not arquivos.existe(caminho_ficha):
         arquivos.gravar_json(
@@ -408,8 +500,128 @@ def _gravar_aprovada(caso: CasoBase, versao: int, redigida: RespostaBase, ctx: _
                 pedidos=list(redigida.pedidos),
                 versao_aprovada=versao,
                 rodada=ctx.rodada,
+                elementos=_codigos_presentes(redigida.peticao),
+                versao_catalogo=elementos.VERSAO,
             ),
         )
+
+
+def _codigos_presentes(peticao: str) -> list[str]:
+    """Códigos na ordem da primeira aparição, sem repetir e sem `sem_codigo`."""
+    vistos: list[str] = []
+    for parte in elementos.ler_marcadores(peticao):
+        if parte.codigo not in (None, elementos.SEM_CODIGO) and parte.codigo not in vistos:
+            vistos.append(parte.codigo)
+    return vistos
+
+
+# ---------------------------------------------------------------------------
+# Banco de exemplos (brief 033)
+# ---------------------------------------------------------------------------
+
+
+def _evento(
+    ctx: _Contexto,
+    caso: CasoBase,
+    versao: int,
+    exemplo: str,
+    evento: EventoBanco,
+    motivo: str = "",
+    novo_exemplo: str | None = None,
+    item: str | None = None,
+) -> None:
+    ctx.banco.registrar(
+        EventoExemplo(
+            exemplo=exemplo,
+            evento=evento,
+            rodada=ctx.rodada,
+            caso=caso.id,
+            versao=versao,
+            motivo=motivo,
+            novo_exemplo=novo_exemplo,
+            item=item,
+            quando=ctx.servicos.relogio(),
+        )
+    )
+
+
+def _erros_apontados(
+    caso: CasoBase,
+    versao: int,
+    redigida: RespostaBase,
+    oferecidos: Sequence[ExemploElemento],
+    conferida: RespostaConferenciaBase,
+    ctx: _Contexto,
+) -> None:
+    """Item reprovado cujo trecho está numa parte com `base`: erro no exemplo da base."""
+    ids = {e.id for e in oferecidos}
+    partes = [p for p in elementos.ler_marcadores(redigida.peticao) if p.base in ids]
+    for item in conferida.itens:
+        trecho = elementos.normalizar(item.trecho)
+        if item.resposta != "nao_passa" or not trecho:
+            continue
+        for parte in partes:
+            if parte.base is not None and trecho in elementos.normalizar(parte.texto):
+                motivo = f"{item.item}: {trecho}"
+                _evento(ctx, caso, versao, parte.base, "erro_apontado", motivo, item=item.item)
+
+
+def _atualizar_banco(
+    caso: CasoBase,
+    versao: int,
+    redigida: RespostaBase,
+    oferecidos: Sequence[ExemploElemento],
+    ctx: _Contexto,
+) -> None:
+    """Cada parte da peça aprovada vira exemplo, ou uso do exemplo de base.
+
+    Exemplo e evento já gravados não são gravados de novo: na retomada, o caso que já
+    tem a aprovada não repete nada.
+    """
+    por_id = {e.id: e for e in oferecidos}
+    citados: set[str] = set()
+    for n, parte in enumerate(elementos.ler_marcadores(redigida.peticao), start=1):
+        if parte.codigo is None:
+            continue
+        base_ = por_id.get(parte.base) if parte.base is not None else None
+        if base_ is not None:
+            citados.add(base_.id)
+            if elementos.normalizar(parte.texto) == elementos.normalizar(base_.texto):
+                _evento(ctx, caso, versao, base_.id, "usado")
+                continue
+        novo = ExemploElemento(
+            id=f"{parte.codigo}_{ctx.rodada}_{caso.id}_{n}",
+            codigo=parte.codigo,
+            tipo=caso.tipo,
+            materia=caso.materia,
+            tese=caso.tese,
+            polo=caso.polo,
+            bloco_titulo=parte.bloco_titulo,
+            texto=parte.texto,
+            rodada=ctx.rodada,
+            caso=caso.id,
+            versao_aprovada=versao,
+            pai=base_.id if base_ is not None else None,
+            versao_catalogo=elementos.VERSAO,
+            criado_em=ctx.servicos.relogio(),
+        )
+        ctx.banco.gravar_exemplo(novo)
+        _evento(ctx, caso, versao, novo.id, "criado")
+        if base_ is not None:
+            _evento(ctx, caso, versao, base_.id, "adaptado", novo_exemplo=novo.id)
+    ignoradas: list[RecusaExemplo] = []
+    for recusa in redigida.recusas:
+        if recusa.exemplo in por_id:
+            citados.add(recusa.exemplo)
+            _evento(ctx, caso, versao, recusa.exemplo, "recusado", recusa.motivo)
+        else:
+            ignoradas.append(recusa)
+    for e in oferecidos:
+        if e.id not in citados:
+            _evento(ctx, caso, versao, e.id, "recusado", "não usado, sem motivo")
+    caminho = f"{ctx.pasta}/{caso.id}_recusas_ignoradas.json"
+    if ignoradas and not ctx.servicos.arquivos.existe(caminho):
+        ctx.servicos.arquivos.gravar_json(caminho, RecusasIgnoradasBase(recusas=ignoradas))
 
 
 # ---------------------------------------------------------------------------
@@ -461,6 +673,8 @@ def _relatorio(ctx: _Contexto, casos: Sequence[CasoBase]) -> str:
         "",
         *(f"- {i}: `aprovadas/{i}.md`" for i in sortear(aprovados)),
         "",
+        *_secao_banco(ctx, casos),
+        *_secao_reprovadas(ctx, casos),
     ]
     nome = "relatorio.md"
     numero = 1
@@ -470,6 +684,128 @@ def _relatorio(ctx: _Contexto, casos: Sequence[CasoBase]) -> str:
     caminho = f"{ctx.pasta}/{nome}"
     arquivos.gravar_texto(caminho, "\n".join(linhas))
     return caminho
+
+
+def _secao_banco(ctx: _Contexto, casos: Sequence[CasoBase]) -> list[str]:
+    eventos = [e for e in ctx.banco.eventos() if e.rodada == ctx.rodada]
+    exemplos = ctx.banco.exemplos()
+
+    def conta(nome: str) -> int:
+        return sum(e.evento == nome for e in eventos)
+
+    linhas = [
+        "## Banco de exemplos",
+        "",
+        f"- Exemplos criados: {conta('criado')}",
+        f"- Exemplos usados: {conta('usado')}",
+        f"- Exemplos adaptados: {conta('adaptado')}",
+        f"- Exemplos recusados: {conta('recusado')}",
+        f"- Erros apontados: {conta('erro_apontado')}",
+        f"- Partes sem_codigo: "
+        f"{sum(e.codigo == elementos.SEM_CODIGO and e.rodada == ctx.rodada for e in exemplos)}",
+        "- Obrigatórios sem exemplo no banco:",
+    ]
+    for mapa_tipo in ctx.mapa.tipos:
+        com_exemplo = {e.codigo for e in exemplos if e.tipo == mapa_tipo.tipo}
+        faltam = [c for c in mapa_tipo.obrigatorios if c not in com_exemplo]
+        linhas.append(f"  - {mapa_tipo.tipo}: {', '.join(faltam) or 'nenhum'}")
+    linhas.append("- Recusas de exemplo não oferecido (ignoradas):")
+    ignoradas = []
+    for caso in casos:
+        caminho = f"{ctx.pasta}/{caso.id}_recusas_ignoradas.json"
+        if ctx.servicos.arquivos.existe(caminho):
+            lidas = ctx.servicos.arquivos.ler_json(caminho, RecusasIgnoradasBase).recusas
+            ignoradas += [f"  - {caso.id}: {r.exemplo} ({r.motivo})" for r in lidas]
+    return [*linhas, *(ignoradas or ["  - nenhuma"]), ""]
+
+
+def _secao_reprovadas(ctx: _Contexto, casos: Sequence[CasoBase]) -> list[str]:
+    linhas = ["## Reprovadas pelo responsável", ""]
+    for caso in casos:
+        caminho = _nota_de_reprovacao(ctx.pasta, caso.id)
+        if ctx.servicos.arquivos.existe(caminho):
+            texto = ctx.servicos.arquivos.ler_texto(caminho)
+            motivo = next(
+                (
+                    linha[len(PREFIXO_MOTIVO) :]
+                    for linha in texto.splitlines()
+                    if linha.startswith(PREFIXO_MOTIVO)
+                ),
+                "",
+            )
+            linhas.append(f"- {caso.id}: {motivo}")
+    if len(linhas) == 2:
+        linhas.append("- nenhuma")
+    return [*linhas, ""]
+
+
+# ---------------------------------------------------------------------------
+# Reprovação pelo responsável (brief 033)
+# ---------------------------------------------------------------------------
+
+PREFIXO_MOTIVO = "- Motivo: "
+
+
+def _nota_de_reprovacao(pasta: str, caso: str) -> str:
+    return f"{pasta}/aprovadas/{caso}_reprovada_pelo_responsavel.md"
+
+
+@dataclass(frozen=True)
+class Reprovacao:
+    nota: str
+    exemplos: list[str]
+    nova: bool  # False: a peça já estava reprovada, e nada foi gravado
+
+
+def reprovar(rodada: str, caso_id: str, motivo: str, servicos: Servicos) -> Reprovacao:
+    """Retira do banco os exemplos de uma peça aprovada que o responsável reprovou.
+
+    Não chama a API. Marca com `reprovado_pelo_responsavel` os exemplos criados pela
+    peça e os que ela usou sem mudança; os arquivos da peça ficam onde estão.
+    """
+    if not RODADA.match(rodada):
+        raise ErroBase(f"rodada {rodada!r}: começa com b e tem dois dígitos (b01, b02...)")
+    if not motivo.strip():
+        raise ErroBase("--reprovar exige --motivo com texto")
+    arquivos = servicos.arquivos
+    pasta = f"{PASTA}/{rodada}"
+    if not arquivos.existe(f"{pasta}/aprovadas/{caso_id}.md"):
+        raise ErroBase(f"{caso_id}: não há peça aprovada na rodada {rodada}")
+    nota = _nota_de_reprovacao(pasta, caso_id)
+    if arquivos.existe(nota):
+        return Reprovacao(nota=nota, exemplos=[], nova=False)
+    ficha = arquivos.ler_json(f"{pasta}/aprovadas/{caso_id}_ficha_escolha.json", FichaEscolha)
+    banco = elementos.Banco(arquivos)
+    alvo = [e.id for e in banco.exemplos() if e.rodada == rodada and e.caso == caso_id]
+    alvo += [
+        e.exemplo
+        for e in banco.eventos()
+        if e.evento == "usado" and e.rodada == rodada and e.caso == caso_id
+    ]
+    alvo = list(dict.fromkeys(alvo))
+    agora = servicos.relogio()
+    for exemplo in alvo:
+        banco.registrar(
+            EventoExemplo(
+                exemplo=exemplo,
+                evento="reprovado_pelo_responsavel",
+                rodada=rodada,
+                caso=caso_id,
+                versao=ficha.versao_aprovada,
+                motivo=motivo.strip(),
+                novo_exemplo=None,
+                item=None,
+                quando=agora,
+            )
+        )
+    arquivos.gravar_texto(
+        nota,
+        f"# {caso_id} reprovada pelo responsável\n\n"
+        f"- Data: {agora.date().isoformat()}\n"
+        f"{PREFIXO_MOTIVO}{motivo.strip()}\n"
+        f"- Exemplos retirados do banco: {', '.join(alvo) or 'nenhum'}\n",
+    )
+    return Reprovacao(nota=nota, exemplos=alvo, nova=True)
 
 
 # ---------------------------------------------------------------------------
@@ -502,6 +838,9 @@ def rodar(
         termos=arquivos.ler_json(TERMOS, TermosInequivocos),
         campos=ler_campos(arquivos),
         catalogo=arquivos.ler_json(CATALOGO, CatalogoTipos),
+        catalogo_elementos=elementos.ler_catalogo_gravado(arquivos),
+        mapa=elementos.ler_mapa(arquivos),
+        banco=elementos.Banco(arquivos),
     )
     execucao = Execucao()
     for caso in casos:

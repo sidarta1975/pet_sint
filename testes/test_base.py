@@ -40,22 +40,71 @@ INICIO = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.UTC)
 RODADA = "b01"
 MARCA = "DOCUMENTO SINTÉTICO — FICTÍCIO"
 
-PETICAO_OK = (
-    "# Petição inicial\n\n"
-    "## Endereçamento\n\n[JUÍZO] da [COMARCA/UF]\n\n"
-    "## Dos fatos\n\n[NOME DA PARTE AUTORA], [QUALIFICAÇÃO DA PARTE AUTORA], descobriu em "
-    "[DATA DA CONSULTA] a inscrição de R$ 1.380,00, com rito da Lei 9.099/1995.\n\n"
-    "[LOCAL], [DATA]\n\n[NOME DO ADVOGADO] — [OAB/UF Nº]\n"
+# Brief 033: as petições falsas trazem os marcadores dos elementos obrigatórios do tipo.
+FATOS = (
+    "[NOME DA PARTE AUTORA] descobriu em [DATA DA CONSULTA] a inscrição de R$ 1.380,00, "
+    "com rito da Lei 9.099/1995."
 )
+PETICAO_OK = (
+    "## Endereçamento\n\n<!-- elemento: C01 -->\n[JUÍZO] da [COMARCA/UF]\n\n"
+    "## Qualificação das Partes\n\n<!-- elemento: C03 -->\n"
+    "[NOME DA PARTE AUTORA], [QUALIFICAÇÃO DA PARTE AUTORA], contra [NOME DA PARTE RÉ].\n\n"
+    "<!-- elemento: C04 -->\nPor seu advogado, procuração anexa.\n\n"
+    f"## Dos Fatos\n\n<!-- elemento: C11 -->\n{FATOS}\n\n"
+    "## Do Direito\n\n<!-- elemento: C12 -->\nA cobrança de dívida inexistente é indevida.\n\n"
+    "## Dos Pedidos\n\n<!-- elemento: C13 -->\nPede a declaração de inexistência.\n\n"
+    "## Das Provas\n\n<!-- elemento: C15 -->\nProtesta por todas as provas.\n\n"
+    "## Do Valor da Causa\n\n<!-- elemento: C14 -->\nDá à causa o valor de R$ 1.380,00.\n\n"
+    "## Encerramento\n\n<!-- elemento: C08 -->\n[LOCAL], [DATA]\n\n"
+    "[NOME DO ADVOGADO] — [OAB/UF Nº]\n"
+)
+PETICAO_EMBARGOS = (
+    "## Endereçamento\n\n<!-- elemento: C01 -->\n[JUÍZO] da [COMARCA/UF]\n\n"
+    "## Identificação do Processo e das Partes\n\n<!-- elemento: C02 -->\n"
+    "Processo [NÚMERO DO PROCESSO].\n\n<!-- elemento: C03 -->\n"
+    "[NOME DA PARTE AUTORA], já qualificada.\n\n<!-- elemento: C04 -->\n"
+    "Por seu advogado.\n\n"
+    "## Da Tempestividade\n\n<!-- elemento: H02 -->\nOs embargos são tempestivos.\n\n"
+    "## Do Cabimento\n\n<!-- elemento: H01 -->\nCabem embargos contra a sentença.\n\n"
+    "<!-- elemento: H03 -->\nHá omissão a suprir.\n\n"
+    "## Do Vício da Decisão\n\n<!-- elemento: H12 -->\nA sentença não tratou do dano moral.\n\n"
+    "## Dos Pedidos\n\n<!-- elemento: H08 -->\nPede que a omissão seja suprida.\n\n"
+    "## Encerramento\n\n<!-- elemento: C08 -->\n[LOCAL], [DATA]\n"
+)
+PETICAO_AR = (
+    "## Endereçamento\n\n<!-- elemento: C01 -->\n[JUÍZO] da [COMARCA/UF]\n\n"
+    "## Identificação do Processo e das Partes\n\n<!-- elemento: C02 -->\n"
+    "Processo [NÚMERO DO PROCESSO].\n\n<!-- elemento: C03 -->\n"
+    "[NOME DA PARTE AUTORA], já qualificada.\n\n<!-- elemento: C04 -->\n"
+    "Por seu advogado.\n\n"
+    "## Do Aviso de Recebimento Negativo\n\n<!-- elemento: K27 -->\n"
+    "O aviso voltou sem entrega.\n\n"
+    "## Do Novo Endereço\n\n<!-- elemento: sem_codigo -->\n[NOVO ENDEREÇO DA PARTE RÉ]\n\n"
+    "## Encerramento\n\n<!-- elemento: C08 -->\n[LOCAL], [DATA]\n"
+)
+PETICOES = {
+    "peticao_inicial_jec": PETICAO_OK,
+    "embargos_declaracao": PETICAO_EMBARGOS,
+    "manifestacao_ar_negativo": PETICAO_AR,
+}
 
 
-def resposta_redacao(peticao: str = PETICAO_OK) -> dict[str, Any]:
+def sem_marcas(peticao: str) -> str:
+    return "".join(
+        linha for linha in peticao.splitlines(keepends=True) if not linha.startswith("<!-- ")
+    )
+
+
+def resposta_redacao(
+    peticao: str = PETICAO_OK, recusas: list[dict[str, str]] | None = None
+) -> dict[str, Any]:
     return {
         "peticao": peticao,
         "quando_usar": "Inscrição por dívida que o autor nunca contraiu.",
         "quando_nao_usar": "Dívida reconhecida pelo autor.",
         "fatos_a_substituir": ["valor da inscrição", "data da consulta"],
         "pedidos": ["declaração de inexistência", "dano moral"],
+        "recusas": recusas or [],
     }
 
 
@@ -95,6 +144,13 @@ def texto(dados: dict[str, Any], parada: str = "end_turn") -> Resposta:
     return lambda argumentos: mensagem(json.dumps(dados, ensure_ascii=False), parada=parada)
 
 
+def redacao_do_tipo() -> Resposta:
+    """A petição marcada do tipo do caso pedido."""
+    return lambda argumentos: mensagem(
+        json.dumps(resposta_redacao(PETICOES[_caso_do_pedido(argumentos).tipo]), ensure_ascii=False)
+    )
+
+
 def conferencia(**opcoes: Any) -> Resposta:
     return lambda argumentos: mensagem(
         json.dumps(resposta_conferencia(_caso_do_pedido(argumentos), **opcoes))
@@ -122,7 +178,7 @@ class ApiDeTeste:
         self.enviados.append(argumentos)
         propriedades = argumentos["output_config"]["format"]["schema"]["properties"]
         if "peticao" in propriedades:
-            fila, padrao = self.redacoes, texto(resposta_redacao())
+            fila, padrao = self.redacoes, redacao_do_tipo()
         else:
             fila, padrao = self.conferencias, conferencia()
         responder = fila.pop(0) if fila else padrao
@@ -237,8 +293,10 @@ def test_caso_aprovado_na_primeira_versao(amb: Ambiente) -> None:
     assert execucao.parada is None
     pasta = amb.pasta()
     gravada = (pasta / "aprovadas" / "B01.md").read_text("utf-8")
-    assert gravada == f"{MARCA}\n\n{PETICAO_OK}"
+    assert gravada == f"{MARCA}\n\n{sem_marcas(PETICAO_OK)}"
     assert gravada.splitlines()[0] == MARCA
+    marcada = (pasta / "aprovadas" / "B01_marcada.md").read_text("utf-8")
+    assert marcada == f"{MARCA}\n\n{PETICAO_OK}"
     ficha = FichaEscolha.model_validate_json(
         (pasta / "aprovadas" / "B01_ficha_escolha.json").read_text("utf-8")
     )
@@ -253,6 +311,8 @@ def test_caso_aprovado_na_primeira_versao(amb: Ambiente) -> None:
     assert ficha.fatos_a_substituir == resposta["fatos_a_substituir"]
     assert ficha.pedidos == resposta["pedidos"]
     assert ficha.versao_aprovada == 1 and ficha.rodada == RODADA
+    assert ficha.elementos == ["C01", "C03", "C04", "C11", "C12", "C13", "C15", "C14", "C08"]
+    assert ficha.versao_catalogo == "7"
     desfecho = amb.desfecho("B01")
     assert desfecho.situacao == "aprovada" and desfecho.versao == 1
     assert (pasta / "B01_v1_programa.json").is_file()
@@ -263,11 +323,19 @@ def test_pedido_de_redacao_traz_as_partes(amb: Ambiente) -> None:
     amb.rodar(["B01"])
     pedido = amb.pedido(f"{RODADA}_B01_v1_base_redacao_t1")
     assert pedido.tarefa == "base_redacao" and pedido.formato == "RespostaBase"
-    assert [p.nome for p in pedido.partes] == ["instrucoes", "estrutura", "trecho", "ficha"]
+    assert [p.nome for p in pedido.partes] == [
+        "instrucoes",
+        "estrutura",
+        "trecho",
+        "ficha",
+        "conteudo",
+    ]
     assert _parte(pedido, "instrucoes") == (RAIZ / "instrucoes/base_redacao.md").read_text("utf-8")
     estrutura = _parte(pedido, "estrutura") or ""
     assert "# Estrutura montada" in estrutura and "[NOME DA PARTE AUTORA]" in estrutura
     assert "[DATA DE " in estrutura
+    assert "## Elementos do catálogo (versão 7)" in estrutura
+    assert (_parte(pedido, "conteudo") or "").startswith("## Exemplos do banco")
     assert json.loads(_parte(pedido, "ficha") or "")["id"] == "B01"
     conferencia_ = amb.pedido(f"{RODADA}_B01_v1_base_conferencia_t1")
     assert conferencia_.tarefa == "base_conferencia"
@@ -297,6 +365,7 @@ def test_reprovado_refaz_com_motivo(amb: Ambiente) -> None:
         "trecho",
         "ficha",
         "motivo",
+        "conteudo",
     ]
     assert amb.desfecho("B01").versao == 2
 
@@ -400,6 +469,7 @@ def test_pecas_anteriores_so_com_peca_anterior(amb: Ambiente) -> None:
     inicial = _parte(amb.pedido(f"{RODADA}_B01_v1_base_conferencia_t1"), "estrutura") or ""
     embargos = _parte(amb.pedido(f"{RODADA}_B11_v1_base_conferencia_t1"), "estrutura") or ""
     assert "pecas_anteriores" not in inicial and "cabimento" in inicial
+    assert "- elementos" in inicial and "- elementos" in embargos
     assert "pecas_anteriores" in embargos
     assert amb.desfecho("B01").situacao == amb.desfecho("B11").situacao == "aprovada"
 
