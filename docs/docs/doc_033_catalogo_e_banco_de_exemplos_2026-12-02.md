@@ -26,6 +26,14 @@
   - os ajustes pedidos em `testes/test_base.py` foram feitos;
   - **o gate inteiro passa, com 1320 testes.**
 
+## Correção antes da integração (2026-12-02)
+
+O teste `testes/test_base.py::test_casos_base_validos` lia os rótulos em `lista_consolidada_pecas_processuais_2026-11-21.md`, na raiz. Esse documento fica fora do git (`.git/info/exclude`), e o teste falhava em qualquer cópia limpa do repositório: no Project, 1 falha e 1319 testes passando. A pedido do responsável, a fonte dos rótulos passou a ser `dados/catalogo/tipos.json`, que traz os nomes exatos da lista consolidada e está no git. O resto do teste ficou igual.
+
+**Outros casos:** foram conferidos todos os caminhos de arquivo citados nos testes. Nenhum outro teste lê arquivo da raiz que esteja fora do git. Os caminhos `saida/...` que aparecem nos testes são de pastas temporárias.
+
+**Prova na cópia limpa:** os arquivos do git, mais o teste corrigido, foram copiados para uma pasta à parte, sem a lista consolidada, e lá passaram 1320 testes. O gate da pasta do projeto também está verde (saída abaixo).
+
 ## Como o responsável roda
 
 No Terminal do Mac, depois que o ramo `base-032`, com os briefs 032 e 033, estiver integrado em `main`:
@@ -122,7 +130,7 @@ $ uv run pytest testes/test_elementos.py testes/test_base.py -q
   - `uv run pytest`, `uv run ruff check`, `uv run ruff format` e `uv run mypy fabrica`;
   - `scripts/entregar.sh 033`.
   Nenhum comando que gaste API ou use o modelo local.
-- Lista de arquivos para `git add` e texto do commit:
+- Arquivos da primeira entrega (commits `4efbf54`, código, e `c7c2bb8`, documentos):
 
 ```
 fabrica/elementos.py
@@ -144,6 +152,17 @@ CONTEXT_pet_sint.md
 LEIA-ME.md
 
 Brief 033: catálogo de elementos e banco de exemplos na base de petições-modelo
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+- Lista de arquivos para `git add` e texto do commit: a correção antes da integração.
+
+```
+testes/test_base.py
+docs/docs/doc_033_catalogo_e_banco_de_exemplos_2026-12-02.md
+
+Brief 033: rótulos do teste da base lidos de dados/catalogo/tipos.json
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
