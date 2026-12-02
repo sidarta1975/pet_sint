@@ -5,6 +5,7 @@ Uma etapa, um módulo: cada módulo lê o que o anterior gravou em `saida/` e gr
 > Cada afirmação deste documento tem de ser verdadeira hoje. Afirmação superada é corrigida ou removida, nunca deixada como atual.
 > Fonte: "arquitetura mvp peticoes sinteticas v10 2026-11-21.md". Onde este documento acrescenta algo à v10, o acréscimo vem marcado como **acréscimo do método**: são as peças do método de trabalho (gate, script de entrega, trava, testes que faltavam) e uma correção de ordem (seção 1.4).
 > Rótulos de tipo de peça: sempre os exatos da "Lista consolidada pecas processuais 2026 11 21.md".
+> **Versão 13 (2026-12-02, brief 033):** catálogo de elementos v7 em `dados/elementos/` e banco de exemplos de elementos em `saida/banco_exemplos/`, usados só pelo comando `base`.
 > **Versão 12 (2026-12-01, brief 032):** comando `base`, fora da esteira, que escreve e confere a base de petições-modelo pelo Opus; exceção à §7, só para ele, porque `base.py` chama `coletar` diretamente.
 > **Versão 11 (2026-11-28, brief 030):** regras em `AGENTS_pet_sint.md`, lidas pelo `CLAUDE.md`; estado em `ESTADO_ATUAL_pet_sint.md` e `CONTEXT_pet_sint.md`; ambiente pelo `uv`; entrega em dois commits; recusa da API sem segundo pedido (7.1, 5.12.8); porteiro pelo comando completo, lido do JSON, uma vez por comando, com 30 segundos de tempo limite, e o digest do modelo conferido no Ollama (7.2).
 
@@ -853,6 +854,24 @@ Comando fora da esteira, que não passa pelo `estado.py` nem pelo congelamento. 
 6. **Desfecho** em `<id>_desfecho.json`: com ele, o caso não é pedido de novo (retomada). Pausa da API ou corte de gasto param o comando, que retoma do ponto em que parou.
 7. **Relatório** no fim: `relatorio.md` (numa execução seguinte da mesma rodada, `relatorio_2.md` e assim por diante), com uma linha por caso, o custo da rodada somado de `chamadas.jsonl` e 5 aprovadas sorteadas com a semente 32.
 
+**Catálogo de elementos (brief 033).** Os casos rodam em ordem (B01 a B20), e cada peça aprovada já alimenta o banco das seguintes. Os passos acima mudam assim:
+
+- **Redação:** a `estrutura` leva também as fichas do catálogo do tipo (`elementos.fichas_em_markdown`): a tabela bloco → códigos do mapa, os obrigatórios e as fichas. A parte `conteudo` leva os exemplos do banco escolhidos no primeiro pedido do caso; os ids ficam em `<id>_v<k>_oferecidos.json`, e a versão 2 recebe os mesmos. O redator marca cada parte com `<!-- elemento: CÓDIGO -->` (ou `| base: <id>`, quando usa ou adapta um exemplo) e devolve em `recusas` os exemplos que recusou.
+- **Programa:** primeiro a marcação (`elementos.conferir_marcadores`): código fora do catálogo ou dos blocos do tipo, `base` não oferecida ou de outro código, obrigatório sem parte e texto antes do primeiro marcador. Depois, as regras acima, sobre o texto sem as linhas de marcador.
+- **Conferência:** a `estrutura` leva também as fichas, e o item `elementos` é pedido em todos os casos.
+- **Decisão:** na reprovação, cada item `nao_passa` cujo trecho está numa parte com `base` grava `erro_apontado` no exemplo da base.
+- **Aprovada:** `aprovadas/<id>.md` sem os marcadores, `aprovadas/<id>_marcada.md` com eles, e a `FichaEscolha` com os códigos presentes e a versão do catálogo. Logo depois, o banco.
+- **Relatório:** seção "Banco de exemplos" (criados, usados, adaptados, recusados, erros apontados, obrigatórios sem exemplo, partes `sem_codigo` e recusas de id não oferecido) e seção "Reprovadas pelo responsável".
+- **`--reprovar <caso> --motivo "..."`:** sem chamar a API, grava `reprovado_pelo_responsavel` nos exemplos criados pela peça e nos que ela usou sem mudança, e a nota `aprovadas/<id>_reprovada_pelo_responsavel.md`. Repetido, não grava de novo.
+
+### 7.6 Banco de exemplos de elementos (`elementos.py`, brief 033)
+
+- **Catálogo:** `dados/elementos/catalogo_v7.json`, gravado uma vez por `python -m fabrica elementos --importar` a partir de `docs/referencias/elementos_peticoes_catalogo_v7_2026-12-01.md` (seção 6). A importação recusa catálogo sem 213 fichas, com campo faltando, código repetido ou totais por família e por peso diferentes dos do brief. O código do elemento (C01 a K29) é a chave do banco.
+- **Mapa:** `dados/elementos/mapa_tipos.json`, com os códigos que cada bloco da estrutura aceita (ou `sem_codigo`), os obrigatórios e os que valem para a peça inteira. A estrutura aprovada continua decidindo os títulos e a ordem.
+- **Pastas:** `saida/banco_exemplos/exemplos/<código>/<id>.json`, um `ExemploElemento` por arquivo, gravado uma vez; `saida/banco_exemplos/eventos.jsonl`, só acrescentado, um `EventoExemplo` por linha (`criado`, `usado`, `adaptado`, `recusado`, `erro_apontado`, `reprovado_pelo_responsavel`). O id é `<código>_<rodada>_<caso>_<n>`, com `n` a posição da parte na peça. Comum a todas as rodadas, fora do git.
+- **Gravação:** parte sem `base` vira exemplo novo; com `base` e o mesmo texto (sem espaços repetidos), só `usado` na base; com texto diferente, exemplo novo com `pai` e `adaptado` na base. Exemplo oferecido e não citado recebe `recusado` ("não usado, sem motivo"). Exemplo ou evento igual a um já gravado não é gravado de novo, e a retomada não repete nada.
+- **Escolha:** para cada código dos blocos do tipo, só exemplos do mesmo tipo e código, com menos de 2 erros apontados e sem reprovação do responsável; primeiro a mesma matéria, depois mais usos aceitos (`usado` + `adaptado`), menos erros e o id; no máximo 2 por código. Sem curadoria humana: o histórico decide.
+
 ---
 
 ## 8. Interface: comandos
@@ -872,7 +891,9 @@ Um só ponto de entrada: `python -m fabrica <comando>`. `fabrica/__main__.py` n�
 | `python -m fabrica publicar --rodada <rodada>` | Monta o pacote das peças publicáveis da rodada em `saida/pacotes/<tipo>/` (`.md`, `.json` com os metadados, `.docx` com a marca no rodapé e nas propriedades, e o índice `indice_<rodada>.md`); recusa se alguma peça não traz a marca no rascunho. No ensaio, as três peças, qualquer que seja o veredito, em `saida/pacotes/ensaio_<rodada>/<tipo>/`. Construído no brief 020 |
 | `python -m fabrica relatorio --rodada <rodada>` | Grava `saida/relatorios/relatorio_mvp.md` (no ensaio, `relatorio_<rodada>.md`, com o aviso "ensaio: sem valor de medida") com cada item de 5.11 e cada critério da seção 6; não regrava um relatório que já existe. O relatório só descreve e marca: a decisão de escalar é do responsável. Construído no brief 023 |
 | `python -m fabrica ensaio --fechar <rodada>` | Aplica a regra de 5.12.1: confere as três peças de ficha a pacote, os erros em miniatura, o formato, o congelamento e o contexto do modelo local; se tudo passa, grava `ensaio_aprovado` e `aprovado_em` em `saida/rodadas.json`; senão, mostra cada motivo e não grava nada. Construído no brief 023 |
-| `python -m fabrica base --rodada bNN [--casos B01,B11]` | Escreve e confere pelo Opus a base de petições-modelo, fora da esteira (seção 7.5); retomável. Construído no brief 032 |
+| `python -m fabrica base --rodada bNN [--casos B01,B11]` | Escreve e confere pelo Opus a base de petições-modelo, fora da esteira (seção 7.5); retomável. Construído no brief 032; catálogo de elementos e banco de exemplos no brief 033 |
+| `python -m fabrica base --rodada bNN --reprovar B03 --motivo "..."` | Retira do banco de exemplos as partes de uma peça aprovada que o responsável reprovou; não chama a API (seções 7.5 e 7.6). Construído no brief 033 |
+| `python -m fabrica elementos --importar <catálogo .md>` | Grava `dados/elementos/catalogo_v7.json` a partir do catálogo (seção 7.6). Construído no brief 033 |
 | Um comando para cada um dos demais fluxos de 1.4 | Preparação, ensaio, erros plantados, teste dos conferentes, publicação e relatório. O nome de cada um é fixado no brief da fase que constrói o módulo e registrado aqui no mesmo brief |
 
 **Rede:** a fábrica não escuta em nenhuma porta. Só faz conexões de saída para a API da Claude e para o Ollama em `127.0.0.1:11434`.
