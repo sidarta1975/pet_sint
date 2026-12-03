@@ -140,31 +140,19 @@ Os três pares de arquivos e o `LEIA-ME.md` estão lá. O número de trechos de 
   - `scripts/entregar.sh 035`
 - Lista de arquivos para `git add` e texto do commit:
 
-```
-fabrica/revisao_trechos.py
-fabrica/base.py
-fabrica/elementos.py
-fabrica/__main__.py
-fabrica/comum/formatos.py
-config/config.toml
-instrucoes/classificar_correcao.md
-instrucoes/base_redacao.md
-testes/test_revisao_trechos.py
-testes/test_base.py
-.gitignore
-docs/briefs/brief_035_revisao_por_trechos_e_pasta_de_aprovacao_2026-12-03.md
-docs/docs/doc_035_revisao_por_trechos_e_pasta_de_aprovacao_2026-12-03.md
-docs/ARQUITETURA.md
-ESTADO_ATUAL_pet_sint.md
-CONTEXT_pet_sint.md
-LEIA-ME.md
+  Primeira entrega: commits `5092c92` (código) e `a7ada0c` (documentos), com os 17 arquivos do brief. O manifesto abaixo é o da segunda entrega, com as decisões do responsável sobre as pendências 1 e 2 (2026-12-03).
 
-Brief 035: revisão por trechos, pasta de aprovação e correções do revisor
+```
+instrucoes/classificar_correcao.md
+docs/docs/doc_035_revisao_por_trechos_e_pasta_de_aprovacao_2026-12-03.md
+ESTADO_ATUAL_pet_sint.md
+
+Brief 035: decisões do responsável sobre o sentido da pergunta ao conferente e a regra 11 da redação
 ```
 
 - Pendências e decisões que ficaram abertas:
-  1. **`instrucoes/base_redacao.md` fora da lista de arquivos que o brief deixa alterar.** A seção 3 manda a instrução de redação ganhar a regra "Use o modelo aprovado pelo responsável…", e texto enviado a modelo só fica em `instrucoes/` (AGENTS §4). A regra entrou como item 11, com o texto exato do brief. Se o responsável preferir outro lugar, basta um brief que a mova.
-  2. **Sentido da pergunta ao conferente.** A instrução de classificação pede "uma pergunta de sim ou não", mas não diz se "sim" é passa ou nao_passa. O item `correcao_<id>` vai na `estrutura` do pedido de conferência, sob "Perguntas do revisor (cada uma é um item)", e é respondido com passa ou nao_passa, como os demais. `instrucoes/base_conferencia.md` não foi alterado, porque não está na lista. Precisa de decisão: escrever na instrução da conferência ou na de classificação que a pergunta é feita de modo que "sim" quer dizer que a petição está certa.
+  1. **[Decidida em 2026-12-03: aceita como está.]** **`instrucoes/base_redacao.md` fora da lista de arquivos que o brief deixa alterar.** A seção 3 manda a instrução de redação ganhar a regra "Use o modelo aprovado pelo responsável…", e texto enviado a modelo só fica em `instrucoes/` (AGENTS §4). A regra entrou como item 11, com o texto exato do brief. Se o responsável preferir outro lugar, basta um brief que a mova.
+  2. **[Decidida em 2026-12-03: "sim" quer dizer que a petição está certa (passa), escrito em `instrucoes/classificar_correcao.md`.]** **Sentido da pergunta ao conferente.** A instrução de classificação pede "uma pergunta de sim ou não", mas não diz se "sim" é passa ou nao_passa. O item `correcao_<id>` vai na `estrutura` do pedido de conferência, sob "Perguntas do revisor (cada uma é um item)", e é respondido com passa ou nao_passa, como os demais. `instrucoes/base_conferencia.md` não foi alterado, porque não está na lista. Precisa de decisão: escrever na instrução da conferência ou na de classificação que a pergunta é feita de modo que "sim" quer dizer que a petição está certa.
   3. **O mesmo trecho em dois formulários.** Quando uma petição usou um exemplo sem mudança (por exemplo, `C01_b01_B01_1` em B01 e em B03), o mesmo trecho aparece nos dois formulários. Cada decisão é aplicada pelo formulário em que foi escrita. Se uma aprova e a outra reprova, valem as duas, e a reprovação tira o trecho do banco.
   4. **Fórmula obrigatória de alcance `tipo_de_peca` ou `todas`.** Ela é conferida na petição inteira, mas não nos exemplos do banco, porque um trecho isolado não tem a petição toda. Na segurança, a fórmula é comparada só com os trechos aprovados do mesmo elemento.
   5. **Classificação recusada ou fora do formato.** O brief não diz o alcance; a orientação foi gravada com alcance `elemento`, o mais estreito.
@@ -174,3 +162,8 @@ Brief 035: revisão por trechos, pasta de aprovação e correções do revisor
   9. **Retomada.** Um caso interrompido no meio do `base` antes de um `revisao --aplicar` retoma com os pedidos já gravados. Se o pedido de conferência gravado não tem uma pergunta criada depois, a resposta é tratada como fora do formato, e o caso pode ser descartado. O caso raro não foi tratado.
   10. **Os testes foram escritos depois do código**, e não antes, como pede o AGENTS §6.
 - Resumo, Doing, Backlog e Done do `docs/PLAN.md` atualizados: não (desde o brief 030, o estado fica em `ESTADO_ATUAL_pet_sint.md` e `CONTEXT_pet_sint.md`, atualizados).
+
+## Decisões do responsável sobre as pendências (2026-12-03)
+
+1. Pendência 1: a regra 11 fica em `instrucoes/base_redacao.md`, como está. O desvio da lista de arquivos foi aceito.
+2. Pendência 2: a pergunta ao conferente é feita de modo que "sim" quer dizer que a petição está certa (passa). A frase entrou em `instrucoes/classificar_correcao.md`, no tipo `pergunta_ao_conferente`; `instrucoes/base_conferencia.md` não mudou.

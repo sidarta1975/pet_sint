@@ -109,6 +109,11 @@ Decisões do responsável de 2026-12-02, aplicadas pelo brief 035 (o brief 034, 
 6. **Nenhuma sessão do Project nem do Claude Code corrige petição à mão.** Quem escreve e refaz é o aplicativo.
 7. **A interface em HTML vem depois**, num brief próprio; até lá, a revisão é feita no formulário de texto ao lado de cada petição.
 
+Decisões do responsável de 2026-12-03 sobre as pendências do brief 035:
+
+1. **A regra 11 da redação** ("Use o modelo aprovado pelo responsável…") fica em `instrucoes/base_redacao.md`.
+2. **Pergunta ao conferente:** "sim" quer dizer que a petição está certa (passa); escrito em `instrucoes/classificar_correcao.md`.
+
 Decisões anteriores:
 
 
