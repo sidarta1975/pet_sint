@@ -151,6 +151,13 @@ CLASSIFICACAO_PADRAO: dict[str, str] = {
     "justificativa": "erro de conteúdo",
 }
 
+# Brief 036: a resposta da atualização de trecho que o cliente falso dá sem fila.
+ATUALIZACAO_PADRAO: dict[str, str] = {
+    "decisao": "mantem",
+    "trecho_novo": "",
+    "justificativa": "O trecho já está certo.",
+}
+
 
 def texto(dados: dict[str, Any], parada: str = "end_turn") -> Resposta:
     return lambda argumentos: mensagem(json.dumps(dados, ensure_ascii=False), parada=parada)
@@ -184,6 +191,7 @@ class ApiDeTeste(ComFluxo):
         self.redacoes: list[Resposta] = []
         self.conferencias: list[Resposta] = []
         self.classificacoes: list[Resposta] = []  # brief 035
+        self.atualizacoes: list[Resposta] = []  # brief 036
         self.enviados: list[dict[str, Any]] = []
         self.messages = self
 
@@ -194,6 +202,8 @@ class ApiDeTeste(ComFluxo):
             fila, padrao = self.redacoes, redacao_do_tipo()
         elif "padrao_proibido" in propriedades:
             fila, padrao = self.classificacoes, texto(CLASSIFICACAO_PADRAO)
+        elif "trecho_novo" in propriedades:
+            fila, padrao = self.atualizacoes, texto(ATUALIZACAO_PADRAO)
         else:
             fila, padrao = self.conferencias, conferencia()
         responder = fila.pop(0) if fila else padrao

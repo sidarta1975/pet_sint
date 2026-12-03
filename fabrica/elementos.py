@@ -42,6 +42,7 @@ __all__ = [
     "banco_em_markdown",
     "codigos_dos_blocos",
     "conferir_marcadores",
+    "faixas",
     "ficha_do_elemento",
     "fichas_em_markdown",
     "importar",
@@ -313,6 +314,21 @@ def ler_marcadores(peticao: str) -> list[Parte]:
     return partes
 
 
+def faixas(peticao: str) -> list[tuple[int, int]]:
+    """Brief 036: (linha do marcador, fim exclusivo) de cada parte com marcador, na
+    ordem de `ler_marcadores`; as linhas são as de `peticao.split("\\n")`."""
+    achadas: list[tuple[int, int]] = []
+    atual: int | None = None
+    for i, linha in enumerate(peticao.split("\n")):
+        if _MARCADOR.match(linha) or _TITULO.match(linha):
+            if atual is not None:
+                achadas.append((atual, i))
+            atual = i if _MARCADOR.match(linha) else None
+    if atual is not None:
+        achadas.append((atual, len(peticao.split("\n"))))
+    return achadas
+
+
 def sem_marcadores(peticao: str) -> str:
     """O texto sem as linhas de marcador; as demais linhas ficam idênticas."""
     return "".join(
@@ -384,11 +400,13 @@ class Historico:
     reprovado: bool
     aprovado: bool = False  # brief 035: trecho aprovado pelo responsável
     violou_correcao: bool = False  # brief 035: erro achado pela regra de uma correção
+    substituido: bool = False  # brief 036: trocado pelo agente por um trecho novo
 
     @property
     def oferecido(self) -> bool:
-        """Reprovado ou com erro de correção, sai; aprovado não conta o limite de erros."""
-        if self.reprovado or self.violou_correcao:
+        """Reprovado, com erro de correção ou substituído, sai; aprovado não conta o limite
+        de erros."""
+        if self.reprovado or self.violou_correcao or self.substituido:
             return False
         return self.aprovado or self.erros_apontados < ERROS_PARA_SAIR
 
@@ -454,6 +472,7 @@ class Banco:
                 reprovado=c.get("reprovado_pelo_responsavel", 0) > 0,
                 aprovado=c.get("aprovado_pelo_responsavel", 0) > 0,
                 violou_correcao=exemplo in violados,
+                substituido=c.get("atualizado_por_correcao", 0) > 0,
             )
             for exemplo, c in contagem.items()
         }

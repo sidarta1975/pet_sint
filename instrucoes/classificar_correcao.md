@@ -12,3 +12,5 @@ Escolha o alcance: elemento (só este elemento do catálogo), tipo_de_peca (todo
 Para regra_do_programa, dê um padrao_proibido (expressão regular, sem diferença entre maiúsculas e minúsculas) ou uma formula_obrigatoria (texto exato), nunca os dois. O padrão não pode achar nada nos trechos aprovados pelo revisor que você recebeu.
 
 Escreva o texto em português claro. Não corrija o trecho: o aplicativo refaz as petições.
+
+Se o revisor também escreveu a versão correta, use-a para entender o motivo; ela será aplicada à parte.

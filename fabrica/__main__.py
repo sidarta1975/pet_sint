@@ -41,6 +41,7 @@ from fabrica.comum.modelo_local import ModeloLocal
 from fabrica.comum.registro import Registro
 from fabrica.conferencia import checklist, decisao, desempate, extracao, local, regras, semelhanca
 from fabrica.estado import Servicos
+from fabrica.interface import servidor
 
 RAIZ = Path(__file__).resolve().parent.parent
 VARIAVEL_DA_CHAVE = "ANTHROPIC_API_KEY"
@@ -294,13 +295,23 @@ def comando_erros(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerL
 
 
 def comando_revisar(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha) -> int:
-    """Única entrada das respostas do responsável (brief 020)."""
+    """Única entrada das respostas do responsável (brief 020). Brief 036: com
+    `--rodada bNN`, abre a página de revisão das petições-modelo no navegador."""
+    uso = "uso: python -m fabrica revisar [--resumo]\n     python -m fabrica revisar --rodada bNN"
     if list(argumentos) == ["--resumo"]:
         revisao.resumo(servicos)
         return 0
     if argumentos:
-        print("uso: python -m fabrica revisar [--resumo]", file=sys.stderr)
-        return 2
+        opcoes = _opcoes(argumentos, ["--rodada"])
+        if opcoes is None or "--rodada" not in opcoes:
+            print(uso, file=sys.stderr)
+            return 2
+        try:
+            servidor.rodar(servicos, opcoes["--rodada"], avisar=avisar)
+        except revisao_trechos.ErroRevisao as erro:
+            print(f"revisar recusado: {erro}", file=sys.stderr)
+            return 2
+        return 0
     revisao.revisar(servicos, ler_linha)
     return 0
 
@@ -434,7 +445,12 @@ def comando_revisao(argumentos: Sequence[str], servicos: Servicos, ler_linha: Le
                 f"{preparo.formularios_novos} formulário(s) novo(s)."
             )
             return 0
-        resultado = revisao_trechos.aplicar(rodada, servicos, avisar=avisar)
+        resultado = revisao_trechos.aplicar(
+            rodada, servicos, avisar=avisar, confirmar=_confirmar(ler_linha)
+        )
+    except revisao_trechos.Cancelada:
+        print("revisao: nada foi aplicado.", file=sys.stderr)
+        return 1
     except revisao_trechos.ErroRevisao as erro:
         print(f"revisao recusado: {erro}", file=sys.stderr)
         return 2
@@ -454,6 +470,26 @@ def comando_revisao(argumentos: Sequence[str], servicos: Servicos, ler_linha: Le
     )
     print(f"resultado em {resultado.arquivo}")
     return 0
+
+
+def _confirmar(ler_linha: LerLinha) -> Callable[[revisao_trechos.Estimativa], bool]:
+    """Brief 036: antes de gastar, a estimativa no Terminal e a confirmação."""
+
+    def confirmar(estimativa: revisao_trechos.Estimativa) -> bool:
+        print(
+            f"revisao: {estimativa.decisoes} decisão(ões) nova(s); "
+            f"{estimativa.classificacoes} correção(ões) a classificar; "
+            f"{estimativa.versoes} versão(ões) correta(s); "
+            f"{estimativa.trechos} trecho(s) para o agente olhar; "
+            f"custo estimado: US$ {estimativa.dolares:.2f}.",
+            flush=True,
+        )
+        if estimativa.aviso:
+            limite = estimativa.limite_centavos / 100
+            print(f"ATENÇÃO: a estimativa passa de US$ {limite:.2f}.", flush=True)
+        return ler_linha("Seguir? (s/n) ").strip().lower() in ("s", "sim")
+
+    return confirmar
 
 
 def _reprovar_base(opcoes: dict[str, str], servicos: Servicos) -> int:

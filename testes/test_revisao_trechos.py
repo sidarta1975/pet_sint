@@ -88,7 +88,9 @@ def _regra(padrao: str = LEI, alcance: str = "elemento") -> dict[str, str]:
 
 
 def _aplicar(amb: Ambiente) -> int:
-    return principal.executar(["revisao", "--aplicar", "--rodada", RODADA], amb.servicos)
+    # Brief 036: o Terminal mostra a estimativa e pede confirmação antes de gastar.
+    argumentos = ["revisao", "--aplicar", "--rodada", RODADA]
+    return principal.executar(argumentos, amb.servicos, lambda pergunta: "s")
 
 
 def _correcoes(amb: Ambiente) -> list[Correcao]:
@@ -202,7 +204,7 @@ def test_leitura_das_decisoes() -> None:
     )
     assert [d.numero for d in lidas] == [1]
     assert erros == [
-        "B01_revisao.md, trecho 2: reprovo sem motivo",
+        "B01_revisao.md, trecho 2: reprovo sem motivo e sem versão correta",
         "B01_revisao.md, trecho 3: decisão 'talvez' não é aprovo nem reprovo",
     ]
 
@@ -429,7 +431,8 @@ def test_reconferencia_marca_a_refazer_e_retira_exemplos(amb: Ambiente) -> None:
     _decidir(amb, "B01", {4: ("reprovo", "Os fatos não podem citar a lei.")})
     enviados = len(amb.api.enviados)
     assert _aplicar(amb) == 0
-    assert len(amb.api.enviados) == enviados + 1  # só a classificação
+    # A classificação e, brief 036, o agente olhando o trecho violado de B03 (mantém).
+    assert len(amb.api.enviados) == enviados + 2
     lista = amb.arquivos.ler_linhas(revisao_trechos.LISTA_A_REFAZER, PeticaoARefazer)
     assert [(p.rodada, p.caso, p.correcoes) for p in lista] == [
         (RODADA, "B01", ["K0001"]),

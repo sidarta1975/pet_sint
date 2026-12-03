@@ -67,12 +67,17 @@ from fabrica.conferencia import citacoes, regras
 from fabrica.estado import Servicos
 
 __all__ = [
+    "Conferida",
     "DesfechoBase",
     "ErroBase",
     "Execucao",
+    "Parada",
     "campos_fora",
+    "conferir_peticao",
+    "contexto",
     "itens_da_conferencia",
     "refazer",
+    "regras_do_programa",
     "reprovar",
     "rodar",
 ]
@@ -169,12 +174,15 @@ class _Contexto:
         return f"{PASTA}/{self.rodada}"
 
 
-class _Parada(Exception):
+class Parada(Exception):
     """A coleta pausou (API) ou o gasto cortou: o comando para, retomável."""
 
     def __init__(self, situacao: str) -> None:
         super().__init__(situacao)
         self.situacao = situacao
+
+
+_Parada = Parada
 
 
 @dataclass(frozen=True)
@@ -230,23 +238,50 @@ def _programa(
             ctx.catalogo_elementos,
         )
     ]
-    marcada = peticao
-    peticao = elementos.sem_marcadores(peticao)
-    divergencias += campos_fora(peticao)
-    conferidas = citacoes.conferir(peticao, ctx.tabela)
+    regras_ = _regras(
+        peticao, caso.tipo, ctx.tabela, ctx.termos, ctx.mapa_do_tipo(caso.tipo), ctx.correcoes
+    )
+    return ResultadoProgramaBase(
+        divergencias=divergencias + regras_.divergencias, perguntas=regras_.perguntas
+    )
+
+
+def _regras(
+    marcada: str,
+    tipo: str,
+    tabela: TabelaNormas,
+    termos_: TermosInequivocos,
+    mapa_tipo: MapaTipo,
+    correcoes: Sequence[Correcao],
+) -> ResultadoProgramaBase:
+    peticao = elementos.sem_marcadores(marcada)
+    divergencias = campos_fora(peticao)
+    conferidas = citacoes.conferir(peticao, tabela)
     if conferidas.item.resposta == "nao_passa":
         divergencias += conferidas.item.divergencias
-    termos = regras.termos_inequivocos(peticao, ctx.termos)
+    termos = regras.termos_inequivocos(peticao, termos_)
     if termos.resposta == "nao_passa":
         divergencias += termos.divergencias
     # Brief 035: as regras do programa criadas pelas correções do revisor.
     divergencias += [
         Divergencia(regra=f"correção {c.id}", extraido=achado, ficha=c.classificada.texto)
-        for c, achado in revisao_trechos.violacoes(
-            marcada, caso.tipo, ctx.mapa_do_tipo(caso.tipo), ctx.correcoes
-        )
+        for c, achado in revisao_trechos.violacoes(marcada, tipo, mapa_tipo, correcoes)
     ]
     return ResultadoProgramaBase(divergencias=divergencias, perguntas=list(conferidas.perguntas))
+
+
+def regras_do_programa(marcada: str, tipo: str, servicos: Servicos) -> ResultadoProgramaBase:
+    """As regras do brief 032 e as das correções, sem a conferência da marcação e sem
+    API. Brief 036: rodam sobre a petição com um trecho trocado."""
+    arquivos = servicos.arquivos
+    return _regras(
+        marcada,
+        tipo,
+        arquivos.ler_json(TABELA, TabelaNormas),
+        arquivos.ler_json(TERMOS, TermosInequivocos),
+        elementos.mapa_do_tipo(elementos.ler_mapa(arquivos), tipo),
+        revisao_trechos.ler_correcoes(arquivos),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -495,6 +530,56 @@ def _caso(caso: CasoBase, ctx: _Contexto, motivo: str | None = None) -> Desfecho
         _erros_apontados(caso, versao, redigida, oferecidos, conferida, ctx)
         motivo = _motivo(programa, conferida)
     return _descarte(caso, VERSOES, _Descarte("conteúdo", motivo or ""))
+
+
+@dataclass(frozen=True)
+class Conferida:
+    """A conferência completa de uma petição já escrita (brief 036)."""
+
+    aprovada: bool
+    motivo: str  # os itens reprovados, ou por que não houve resposta
+
+
+def conferir_peticao(
+    ctx: _Contexto,
+    caso: CasoBase,
+    peca: str,
+    versao: int,
+    resposta: RespostaBase,
+    programa: ResultadoProgramaBase,
+) -> Conferida:
+    """A tarefa `base_conferencia` sobre uma petição pronta, como no `_caso`.
+
+    Recusa ou resposta fora do formato duas vezes: não aprovada, com o porquê.
+    """
+    arquivos = ctx.servicos.arquivos
+    pedido = ctx.api.gravar_pedido(
+        ctx.rodada,
+        peca,
+        versao,
+        TAREFA_CONFERENCIA,
+        {
+            "instrucoes": arquivos.ler_texto(INSTRUCAO_CONFERENCIA),
+            "estrutura": _estrutura_conferencia(caso, programa.perguntas, ctx)
+            + "\n"
+            + _fichas(caso, ctx),
+            "trecho": _trecho(caso, ctx),
+            "ficha": _ficha(caso),
+            "conteudo": resposta.model_dump_json(indent=2),
+        },
+        RespostaConferenciaBase,
+    )
+    conferida = _pedir(
+        ctx, pedido, RespostaConferenciaBase, _completa(_itens(caso, ctx), len(programa.perguntas))
+    )
+    if isinstance(conferida, _Descarte):
+        return Conferida(aprovada=False, motivo=f"conferência sem resposta: {conferida.motivo}")
+    sem_programa = ResultadoProgramaBase(divergencias=[], perguntas=programa.perguntas)
+    motivo = _motivo(sem_programa, conferida)
+    aprovada = all(i.resposta == "passa" for i in conferida.itens) and all(
+        c.resposta == "passa" for c in conferida.citacoes
+    )
+    return Conferida(aprovada=aprovada, motivo="" if aprovada else motivo)
 
 
 def _descarte(caso: CasoBase, versao: int, descarte: _Descarte) -> DesfechoBase:
@@ -848,6 +933,11 @@ def reprovar(rodada: str, caso_id: str, motivo: str, servicos: Servicos) -> Repr
 # ---------------------------------------------------------------------------
 # Comando
 # ---------------------------------------------------------------------------
+
+
+def contexto(rodada: str, servicos: Servicos) -> _Contexto:
+    """O contexto dos pedidos de uma rodada (brief 036: também para a atualização)."""
+    return _contexto(rodada, servicos)
 
 
 def _contexto(rodada: str, servicos: Servicos) -> _Contexto:

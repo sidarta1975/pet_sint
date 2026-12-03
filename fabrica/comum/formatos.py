@@ -194,6 +194,7 @@ Tarefa = Literal[
     "base_redacao",  # brief 032
     "base_conferencia",  # brief 032
     "classificar_correcao",  # brief 035
+    "atualizar_trecho",  # brief 036
 ]
 
 ROTULO_POR_NOME: dict[str, str] = {
@@ -1441,6 +1442,7 @@ EventoBanco = Literal[
     "erro_apontado",
     "reprovado_pelo_responsavel",
     "aprovado_pelo_responsavel",  # brief 035
+    "atualizado_por_correcao",  # brief 036: o trecho trocado pelo agente sai do banco
 ]
 
 
@@ -1578,6 +1580,59 @@ class PeticaoRefeita(Modelo):
 
 
 # ---------------------------------------------------------------------------
+# Interface de revisão e atualização por trecho (brief 036)
+# ---------------------------------------------------------------------------
+
+
+class RespostaAtualizacao(Modelo):
+    """A resposta da tarefa `atualizar_trecho`."""
+
+    decisao: Literal["mantem", "atualiza"]
+    trecho_novo: str  # vazio quando mantém
+    justificativa: str
+
+
+class OrigemVersao(Modelo):
+    """`saida/base/<rodada>/versoes/<id>_r<n>.json`: de onde veio a versão `r<n>`."""
+
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    rodada: str
+    numero: Annotated[int, Field(ge=2)]
+    origem: Literal["versao_correta", "correcao"]
+    # Id da correção (K0001) ou do exemplo da versão correta que provocou a troca.
+    causa: str
+    parte: Annotated[int, Field(ge=1)]  # a posição da parte na petição
+    trecho_antigo: str
+    trecho_novo: str
+    texto_antigo: str
+    texto_novo: str
+    justificativa: str
+    avisos: list[str]  # o que o programa achou na petição nova
+    data: datetime.datetime
+
+
+class AtualizacaoTrecho(Modelo):
+    """Uma linha de `saida/correcoes/atualizacoes.jsonl`: um trecho olhado pelo agente."""
+
+    origem: str  # id da correção (K0001) ou do exemplo da versão correta
+    rodada: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    trecho: str
+    situacao: Literal["atualizado", "mantido", "a_revisar"]
+    justificativa: str
+    motivo: str  # por que ficou para o responsável, ou vazio
+    versao: int | None  # a versão nova da petição, quando atualizou
+    quando: datetime.datetime
+
+
+class OrigemConcluida(Modelo):
+    """Uma linha de `saida/correcoes/origens_concluidas.jsonl`: todos os trechos olhados."""
+
+    origem: str
+    quando: datetime.datetime
+
+
+# ---------------------------------------------------------------------------
 # Esquema das respostas estruturadas
 # ---------------------------------------------------------------------------
 
@@ -1594,6 +1649,7 @@ MODELOS_RESPOSTA: dict[str, type[Modelo]] = {
     "RespostaBase": RespostaBase,  # brief 032
     "RespostaConferenciaBase": RespostaConferenciaBase,  # brief 032
     "CorrecaoClassificada": CorrecaoClassificada,  # brief 035
+    "RespostaAtualizacao": RespostaAtualizacao,  # brief 036
 }
 
 
@@ -1668,6 +1724,7 @@ class ConfigTarefas(Modelo):
     base_redacao: ConfigTarefa  # brief 032
     base_conferencia: ConfigTarefa  # brief 032
     classificar_correcao: ConfigTarefa  # brief 035
+    atualizar_trecho: ConfigTarefa  # brief 036
 
 
 class ConfigApi(Modelo):
@@ -1791,6 +1848,13 @@ class ConfigComparacao(Modelo):
     diferenca_maxima_arredondamento: float
 
 
+class ConfigRevisao(Modelo):
+    """A página de revisão (brief 036)."""
+
+    porta_inicial: int
+    aviso_estimativa_centavos: Centavos
+
+
 class Configuracao(Modelo):
     """Espelho exato de config/config.toml (brief 002)."""
 
@@ -1813,6 +1877,7 @@ class Configuracao(Modelo):
     ancora: ConfigAncora
     erros: ConfigErros
     comparacao: ConfigComparacao
+    revisao: ConfigRevisao  # brief 036
 
 
 class Gasto(Modelo):

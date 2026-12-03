@@ -71,6 +71,11 @@ modelo = "opus"   # brief 035, seção 4
 esforco = "medium"   # brief 035, seção 4
 teto_saida_tokens = 8000   # brief 035, seção 4
 
+[tarefas.atualizar_trecho]
+modelo = "opus"   # brief 036, seção 3
+esforco = "medium"   # brief 036, seção 3
+teto_saida_tokens = 8000   # brief 036, seção 3
+
 [api]
 modo_chamada = "uma_a_uma"               # ARQUITETURA §2.1
 esperas_novas_tentativas_segundos = [30, 120, 480]   # §7.1: 30 s, 2 min, 8 min
@@ -174,3 +179,7 @@ diferenca_minima_valor_trocado = 0.01   # ARQUITETURA §5.7 e Anexo C.1
 
 [comparacao]                             # ARQUITETURA, Anexo D
 diferenca_maxima_arredondamento = 0.01   # ARQUITETURA, Anexo D
+
+[revisao]                                # brief 036: a página de revisão
+porta_inicial = 8765                     # a primeira porta livre a partir desta
+aviso_estimativa_centavos = 500          # estimativa acima de US$ 5,00: aviso em destaque
