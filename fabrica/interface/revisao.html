@@ -57,6 +57,8 @@
   .campo textarea.serif { font-size: 15px; font-family: Georgia, "Times New Roman", serif; }
   .efeito { font-size: 13px; line-height: 1.5; color: #22221F; border-top: 1px solid #EBD3BE; padding-top: 10px; white-space: pre-line; }
   .situacao { font-size: 12px; color: #5F5E57; }
+  .desfazer { min-height: 44px; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid #E3E2DC; background: #FFFFFF; color: #4A4943; }
+  .confirmar { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: #EFEFEA; font-size: 13px; line-height: 1.45; }
   .salvar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .salvar button { min-height: 44px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; border: 1px solid #C2620F; background: #C2620F; color: #FFFFFF; }
   .salvar button:disabled { background: #FFFFFF; color: #B9B7AE; border-color: #E3E2DC; cursor: default; }
@@ -134,7 +136,7 @@ const estado = {
   rodadas: [], rodada: null, peticoes: [], correcoes: [], atual: null, peticao: null,
   filtro: "todos", escolhido: null, porParte: false, parecidos: null,
   abertos: {}, rascunhos: {}, mensagens: {},
-  sujos: {}, salvosEm: {},  // alterações não salvas e o horário do último salvamento
+  sujos: {}, salvosEm: {}, confirmando: {},  // alterações não salvas e o horário do último salvamento
 };
 
 const EFEITO = {
@@ -226,9 +228,9 @@ async function recarregar() {
 async function salvar(t, rodada, id, decisao) {
   const k = chave(rodada, id, t.trecho);
   const rascunho = estado.rascunhos[k] || { motivo: t.motivo || "", versao: t.versao || "" };
-  const corpo = { rodada, id, trecho: t.trecho, decisao, motivo: "", versao: "" };
+  // O texto escrito vai sempre junto: trocar ou desfazer a decisão nunca o apaga.
+  const corpo = { rodada, id, trecho: t.trecho, decisao, motivo: rascunho.motivo, versao: rascunho.versao };
   if (decisao === "reprovo") {
-    corpo.motivo = rascunho.motivo; corpo.versao = rascunho.versao;
     delete estado.sujos[k];  // o campo pode mudar de novo enquanto o pedido vai
     if (!corpo.motivo.trim() && !corpo.versao.trim()) {
       estado.abertos[k] = true;
@@ -237,36 +239,46 @@ async function salvar(t, rodada, id, decisao) {
       return;
     }
   }
+  const antes = t.decisao;
   try {
     await enviar("/api/decisao", corpo);
     if (decisao === "reprovo") {
       delete estado.mensagens[k];
       estado.salvosEm[k] = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     } else {
-      estado.mensagens[k] = { erro: false, texto: decisao ? "Aprovado e salvo no formulário." : "Decisão apagada." };
-      delete estado.abertos[k]; delete estado.rascunhos[k]; delete estado.salvosEm[k];
+      const texto = decisao === "aprovo" ? "Aprovado e salvo no formulário."
+        : antes === "reprovo" ? "Reprovação desfeita. O motivo e a versão correta continuam no formulário."
+        : "Aprovação desfeita.";
+      estado.mensagens[k] = { erro: false, texto };
+      delete estado.abertos[k]; delete estado.salvosEm[k]; delete estado.sujos[k];  // o texto foi junto
     }
   } catch (falha) {
     if (decisao === "reprovo") estado.sujos[k] = true;
     estado.mensagens[k] = { erro: true, texto: falha.message };
   }
+  delete estado.confirmando[k];
   await recarregar();
 }
 
 function aoClicar(t, rodada, id, botao) {
   const k = chave(rodada, id, t.trecho);
-  if (botao === "a") return salvar(t, rodada, id, t.decisao === "aprovo" ? "" : "aprovo");
-  if (t.decisao === "reprovo") {  // clicar de novo desfaz a reprovação
-    delete estado.abertos[k]; delete estado.rascunhos[k];
-    return salvar(t, rodada, id, "");
+  delete estado.confirmando[k];
+  if (botao === "a") {
+    // Clicar de novo em Aprovar não desfaz nada: desfazer só pelo botão próprio.
+    if (t.decisao === "aprovo") return;
+    return salvar(t, rodada, id, "aprovo");
   }
-  if (estado.abertos[k]) {  // aberto e ainda não salvo: fecha
-    delete estado.abertos[k]; delete estado.rascunhos[k]; delete estado.mensagens[k];
-    desenhar(); return;
-  }
+  // Clicar de novo em Reprovar não desfaz nada: o quadro continua aberto.
+  if (t.decisao === "reprovo") return;
+  if (estado.abertos[k]) { desenhar(); return; }
   estado.abertos[k] = true;
   const r = estado.rascunhos[k] || { motivo: t.motivo || "", versao: t.versao || "" };
   if (r.motivo.trim() || r.versao.trim()) return salvar(t, rodada, id, "reprovo");
+  desenhar();
+}
+
+function pedirDesfazer(t, rodada, id) {
+  estado.confirmando[chave(rodada, id, t.trecho)] = true;
   desenhar();
 }
 
@@ -311,8 +323,16 @@ function cartao(t, rodada, id, compacto) {
         el("span", { class: "pequeno" }, (compacto ? id + " · " : "") + "Trecho " + t.numero + " de " + t.total + " · elemento " + t.codigo),
         el("span", { class: "elemento" }, t.nome)),
       el("div", { class: "botoes" },
+        // "Desfazer" fica à esquerda: Aprovar e Reprovar nunca mudam de lugar.
+        t.decisao ? el("button", { type: "button", class: "desfazer", onclick: () => pedirDesfazer(t, rodada, id) }, t.decisao === "aprovo" ? "Desfazer aprovação" : "Desfazer reprovação") : null,
         el("button", { type: "button", class: "bt a" + (t.decisao === "aprovo" ? " on" : ""), onclick: () => aoClicar(t, rodada, id, "a") }, "Aprovar"),
         el("button", { type: "button", class: "bt r" + (aberto ? " on" : ""), onclick: () => aoClicar(t, rodada, id, "r") }, "Reprovar"))),
+    estado.confirmando[k] && t.decisao ? el("div", { class: "confirmar", role: "alertdialog" },
+      el("div", null, el("strong", null, t.decisao === "aprovo" ? "Desfazer a aprovação deste trecho?" : "Desfazer a reprovação deste trecho?"),
+        " O trecho volta a “a revisar”. O motivo e a versão correta continuam no formulário."),
+      el("div", { class: "acoes" },
+        el("button", { type: "button", onclick: () => { delete estado.confirmando[k]; desenhar(); } }, "Cancelar"),
+        el("button", { type: "button", class: "principal", onclick: () => salvar(t, rodada, id, "") }, t.decisao === "aprovo" ? "Desfazer aprovação" : "Desfazer reprovação"))) : null,
     t.atualizado && t.troca ? el("div", { class: "troca" },
       el("div", { class: "selo" }, "Atualizado pelo agente (versão r" + t.troca.versao + ") — confira e decida de novo"),
       el("div", { class: "pequeno" }, "Antes"),

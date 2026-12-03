@@ -679,6 +679,7 @@ def atualizar_pasta(rodada: str, caso: str, servicos: Servicos) -> None:
         lidas, _ = ler_formulario(caminho.read_text(encoding="utf-8"), caminho.name)
         anteriores = {d.trecho: d for d in lidas}
     texto = _formulario_da_versao(arquivos, rodada, ficha, lista, catalogo, anteriores)
+    _guardar_copia(caminho, servicos.relogio())
     _gravar(caminho, texto, sobrescrever=True)
     nome = nome_da_peticao(ficha)
     destino = pasta / A_REFAZER / nome if (pasta / A_REFAZER / nome).exists() else pasta / nome
@@ -696,8 +697,11 @@ def salvar_decisao(
 ) -> None:
     """Brief 036: grava uma decisão no formulário, na hora (a página usa isto).
 
-    `decisao` vazia apaga a decisão do trecho. Reprovar exige o motivo, a versão
-    correta ou os dois.
+    `decisao` vazia desfaz a decisão do trecho. Reprovar exige o motivo, a versão
+    correta ou os dois. Correção depois da primeira abertura: trocar ou desfazer a
+    decisão nunca apaga o texto escrito; sem motivo e sem versão no pedido, ficam os
+    do formulário. Antes de gravar, a versão anterior do formulário vai para
+    `.historico/`.
     """
     _rodada(rodada)
     if not CASO.match(caso):
@@ -705,18 +709,22 @@ def salvar_decisao(
     if decisao not in ("aprovo", "reprovo", ""):
         raise ErroRevisao(f"decisão {decisao!r}: aprovo, reprovo ou vazia")
     motivo, versao = motivo.strip(), versao.strip()
-    if decisao != "reprovo":
-        motivo = versao = ""
-    elif not motivo and not versao:
+    caminho = pasta_de_aprovacao(arquivos, rodada) / nome_do_formulario(caso)
+    if not caminho.is_file():
+        raise ErroRevisao(f"{caso}: não há formulário de revisão na rodada {rodada}")
+    texto_atual = caminho.read_text(encoding="utf-8")
+    if not motivo and not versao:
+        lidas, _ = ler_formulario(texto_atual, caminho.name)
+        escrita = next((d for d in lidas if d.trecho == trecho), None)
+        if escrita is not None:
+            motivo, versao = escrita.motivo, escrita.versao
+    if decisao == "reprovo" and not motivo and not versao:
         raise ErroRevisao("ao reprovar, preencha o motivo do erro, a versão correta ou os dois")
     for nome_campo, texto in (("motivo", motivo), ("versão correta", versao)):
         porque = texto_invalido(texto)
         if porque:
             raise ErroRevisao(f"{nome_campo}: {porque}")
-    caminho = pasta_de_aprovacao(arquivos, rodada) / nome_do_formulario(caso)
-    if not caminho.is_file():
-        raise ErroRevisao(f"{caso}: não há formulário de revisão na rodada {rodada}")
-    linhas = caminho.read_text(encoding="utf-8").split("\n")
+    linhas = texto_atual.split("\n")
     inicio = next(
         (
             i
@@ -732,7 +740,28 @@ def salvar_decisao(
     if onde is None:
         raise ErroRevisao(f"{caso}, trecho {trecho}: falta a linha {_DECISAO}")
     novas = linhas[:onde] + _linhas_da_decisao(decisao, motivo, versao) + [""] + linhas[fim:]
+    _guardar_copia(caminho, arquivos.relogio())
     _gravar(caminho, "\n".join(novas), sobrescrever=True)
+
+
+HISTORICO = ".historico"
+
+
+def _guardar_copia(caminho: Path, quando: datetime.datetime) -> Path | None:
+    """O formulário como está, em `.historico/<id>_revisao_<data e hora>.md`, antes de
+    ser regravado. As cópias nunca são apagadas nem sobrescritas pelo programa."""
+    if not caminho.is_file():
+        return None
+    pasta = caminho.parent / HISTORICO
+    carimbo = quando.astimezone().strftime("%Y-%m-%d_%H-%M-%S-%f")  # na hora local do Mac
+    base_nome = f"{caminho.stem}_{carimbo}"
+    destino = pasta / f"{base_nome}.md"
+    numero = 1
+    while destino.exists():
+        numero += 1
+        destino = pasta / f"{base_nome}_{numero}.md"
+    _gravar(destino, caminho.read_text(encoding="utf-8"))
+    return destino
 
 
 def _revisados(pasta: Path, caso: str) -> tuple[int, int]:

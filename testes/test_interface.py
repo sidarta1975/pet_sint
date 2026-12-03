@@ -177,7 +177,9 @@ def test_decisao_salva_no_formulario(amb: Ambiente, pagina: Pagina) -> None:
     assert status == 200
     peticao = pagina.get(f"/api/peticao?rodada={RODADA}&id=B01")
     assert peticao["trechos"][3]["decisao"] == "aprovo"
-    assert peticao["trechos"][3]["motivo"] == "" and peticao["trechos"][3]["versao"] == ""
+    # Item 6 das correções: trocar de decisão nunca apaga o que foi escrito.
+    assert peticao["trechos"][3]["motivo"] == "Os fatos estão vagos."
+    assert peticao["trechos"][3]["versao"] == versao
 
 
 # 4 ------------------------------------------------------------------------
@@ -295,3 +297,50 @@ def test_campo_do_motivo_quebra_linha_sem_rolagem_lateral(pagina: Pagina) -> Non
     assert "white-space: pre-wrap" in regra
     # Os dois campos com a mesma altura inicial: o texto de exemplo cabe sem rolagem.
     assert 'rows: "3", placeholder: "O que está errado' in html
+
+
+# Correções depois da primeira abertura, segunda leva (responsável, 2026-12-03) ---
+
+
+def _trecho(pagina: Pagina) -> dict[str, Any]:
+    trecho: dict[str, Any] = pagina.get(f"/api/peticao?rodada={RODADA}&id=B01")["trechos"][3]
+    return trecho
+
+
+def test_trocar_ou_desfazer_decisao_nunca_apaga_o_texto(amb: Ambiente, pagina: Pagina) -> None:
+    versao = "A versão correta do trecho."
+    pagina.post("/api/decisao", _decisao(motivo="Os fatos estão vagos.", versao=versao))
+    # De reprovado para aprovado, e para desfeito, sem mandar o texto: nada se apaga.
+    for decisao, esperada in (("aprovo", "aprovo"), ("", None), ("reprovo", "reprovo")):
+        status, _ = pagina.post("/api/decisao", _decisao(decisao=decisao))
+        assert status == 200
+        trecho = _trecho(pagina)
+        assert trecho["decisao"] == esperada
+        assert (trecho["motivo"], trecho["versao"]) == ("Os fatos estão vagos.", versao)
+    # O responsável pode mudar o próprio texto ao reprovar.
+    pagina.post("/api/decisao", _decisao(motivo="Motivo novo.", versao=versao))
+    assert _trecho(pagina)["motivo"] == "Motivo novo."
+
+
+def test_copia_do_formulario_antes_de_cada_gravacao(amb: Ambiente, pagina: Pagina) -> None:
+    historico = amb.raiz / "peticoes_para_aprovar" / RODADA / ".historico"
+    original = _formulario(amb)
+    pagina.post("/api/decisao", _decisao(motivo="Primeiro motivo."))
+    depois_da_primeira = _formulario(amb)
+    pagina.post("/api/decisao", _decisao(decisao="aprovo"))
+    copias = sorted(historico.glob("B01_revisao_*.md"))
+    assert [c.read_text("utf-8") for c in copias] == [original, depois_da_primeira]
+    # Pedido recusado não grava, e não faz cópia.
+    status, _ = pagina.post("/api/decisao", _decisao(decisao="talvez"))
+    assert status == 400
+    assert len(sorted(historico.glob("B01_revisao_*.md"))) == 2
+
+
+def test_pagina_desfazer_so_pelo_botao_proprio(pagina: Pagina) -> None:
+    html = pagina.get("/")
+    assert "Desfazer reprovação" in html and "Desfazer aprovação" in html
+    assert "Reprovação desfeita" in html and "Aprovação desfeita" in html
+    assert "Decisão apagada" not in html
+    # A confirmação é na própria página e diz que o texto escrito fica.
+    assert "O motivo e a versão correta continuam no formulário." in html
+    assert "window.confirm" not in html
