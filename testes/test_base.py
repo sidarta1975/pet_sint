@@ -1,0 +1,631 @@
+"""Teste de aceite do brief 032: o comando `base` (`fabrica/base.py`).
+
+Tudo com cliente falso da API e pasta temporária; nenhum teste fala com a API.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import random
+import re
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import anthropic
+import pytest
+
+from fabrica import __main__ as principal
+from fabrica import base
+from fabrica.comum import config
+from fabrica.comum.api_claude import ApiClaude
+from fabrica.comum.arquivos import Arquivos
+from fabrica.comum.formatos import (
+    ROTULO_POR_NOME,
+    CasoBase,
+    CasosBase,
+    CatalogoTipos,
+    FichaEscolha,
+    Pedido,
+)
+from fabrica.comum.gasto import ControleGasto
+from fabrica.comum.modelo_local import ModeloLocal
+from fabrica.comum.registro import Registro
+from fabrica.estado import Servicos
+from testes.apoio_api import ComFluxo
+from testes.test_api_claude import erro_rede, mensagem
+
+RAIZ = Path(__file__).resolve().parent.parent
+INICIO = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.UTC)
+RODADA = "b01"
+MARCA = "DOCUMENTO SINTÉTICO — FICTÍCIO"
+
+# Brief 033: as petições falsas trazem os marcadores dos elementos obrigatórios do tipo.
+FATOS = (
+    "[NOME DA PARTE AUTORA] descobriu em [DATA DA CONSULTA] a inscrição de R$ 1.380,00, "
+    "com rito da Lei 9.099/1995."
+)
+PETICAO_OK = (
+    "## Endereçamento\n\n<!-- elemento: C01 -->\n[JUÍZO] da [COMARCA/UF]\n\n"
+    "## Qualificação das Partes\n\n<!-- elemento: C03 -->\n"
+    "[NOME DA PARTE AUTORA], [QUALIFICAÇÃO DA PARTE AUTORA], contra [NOME DA PARTE RÉ].\n\n"
+    "<!-- elemento: C04 -->\nPor seu advogado, procuração anexa.\n\n"
+    f"## Dos Fatos\n\n<!-- elemento: C11 -->\n{FATOS}\n\n"
+    "## Do Direito\n\n<!-- elemento: C12 -->\nA cobrança de dívida inexistente é indevida.\n\n"
+    "## Dos Pedidos\n\n<!-- elemento: C13 -->\nPede a declaração de inexistência.\n\n"
+    "## Das Provas\n\n<!-- elemento: C15 -->\nProtesta por todas as provas.\n\n"
+    "## Do Valor da Causa\n\n<!-- elemento: C14 -->\nDá à causa o valor de R$ 1.380,00.\n\n"
+    "## Encerramento\n\n<!-- elemento: C08 -->\n[LOCAL], [DATA]\n\n"
+    "[NOME DO ADVOGADO] — [OAB/UF Nº]\n"
+)
+PETICAO_EMBARGOS = (
+    "## Endereçamento\n\n<!-- elemento: C01 -->\n[JUÍZO] da [COMARCA/UF]\n\n"
+    "## Identificação do Processo e das Partes\n\n<!-- elemento: C02 -->\n"
+    "Processo [NÚMERO DO PROCESSO].\n\n<!-- elemento: C03 -->\n"
+    "[NOME DA PARTE AUTORA], já qualificada.\n\n<!-- elemento: C04 -->\n"
+    "Por seu advogado.\n\n"
+    "## Da Tempestividade\n\n<!-- elemento: H02 -->\nOs embargos são tempestivos.\n\n"
+    "## Do Cabimento\n\n<!-- elemento: H01 -->\nCabem embargos contra a sentença.\n\n"
+    "<!-- elemento: H03 -->\nHá omissão a suprir.\n\n"
+    "## Do Vício da Decisão\n\n<!-- elemento: H12 -->\nA sentença não tratou do dano moral.\n\n"
+    "## Dos Pedidos\n\n<!-- elemento: H08 -->\nPede que a omissão seja suprida.\n\n"
+    "## Encerramento\n\n<!-- elemento: C08 -->\n[LOCAL], [DATA]\n"
+)
+PETICAO_AR = (
+    "## Endereçamento\n\n<!-- elemento: C01 -->\n[JUÍZO] da [COMARCA/UF]\n\n"
+    "## Identificação do Processo e das Partes\n\n<!-- elemento: C02 -->\n"
+    "Processo [NÚMERO DO PROCESSO].\n\n<!-- elemento: C03 -->\n"
+    "[NOME DA PARTE AUTORA], já qualificada.\n\n<!-- elemento: C04 -->\n"
+    "Por seu advogado.\n\n"
+    "## Do Aviso de Recebimento Negativo\n\n<!-- elemento: K27 -->\n"
+    "O aviso voltou sem entrega.\n\n"
+    "## Do Novo Endereço\n\n<!-- elemento: sem_codigo -->\n[NOVO ENDEREÇO DA PARTE RÉ]\n\n"
+    "## Encerramento\n\n<!-- elemento: C08 -->\n[LOCAL], [DATA]\n"
+)
+PETICOES = {
+    "peticao_inicial_jec": PETICAO_OK,
+    "embargos_declaracao": PETICAO_EMBARGOS,
+    "manifestacao_ar_negativo": PETICAO_AR,
+}
+
+
+def sem_marcas(peticao: str) -> str:
+    return "".join(
+        linha for linha in peticao.splitlines(keepends=True) if not linha.startswith("<!-- ")
+    )
+
+
+def resposta_redacao(
+    peticao: str = PETICAO_OK, recusas: list[dict[str, str]] | None = None
+) -> dict[str, Any]:
+    return {
+        "peticao": peticao,
+        "quando_usar": "Inscrição por dívida que o autor nunca contraiu.",
+        "quando_nao_usar": "Dívida reconhecida pelo autor.",
+        "fatos_a_substituir": ["valor da inscrição", "data da consulta"],
+        "pedidos": ["declaração de inexistência", "dano moral"],
+        "recusas": recusas or [],
+    }
+
+
+def _caso_do_pedido(argumentos: dict[str, Any]) -> CasoBase:
+    for bloco in argumentos["messages"][0]["content"]:
+        try:
+            lido = json.loads(bloco["text"])
+        except ValueError:
+            continue
+        if isinstance(lido, dict) and "situacao_de_fato" in lido:
+            return CasoBase.model_validate_json(bloco["text"])
+    raise AssertionError("pedido sem a ficha do caso")
+
+
+def resposta_conferencia(
+    caso: CasoBase, reprovar: dict[str, str] | None = None, tirar: str | None = None
+) -> dict[str, Any]:
+    reprovar = reprovar or {}
+    return {
+        "itens": [
+            {
+                "item": item,
+                "resposta": "nao_passa" if item in reprovar else "passa",
+                "trecho": reprovar.get(item, f"trecho de {item}"),
+            }
+            for item in base.itens_da_conferencia(caso)
+            if item != tirar
+        ],
+        "citacoes": [],
+    }
+
+
+Resposta = Callable[[dict[str, Any]], Any]
+
+
+def texto(dados: dict[str, Any], parada: str = "end_turn") -> Resposta:
+    return lambda argumentos: mensagem(json.dumps(dados, ensure_ascii=False), parada=parada)
+
+
+def redacao_do_tipo() -> Resposta:
+    """A petição marcada do tipo do caso pedido."""
+    return lambda argumentos: mensagem(
+        json.dumps(resposta_redacao(PETICOES[_caso_do_pedido(argumentos).tipo]), ensure_ascii=False)
+    )
+
+
+def conferencia(**opcoes: Any) -> Resposta:
+    return lambda argumentos: mensagem(
+        json.dumps(resposta_conferencia(_caso_do_pedido(argumentos), **opcoes))
+    )
+
+
+def recusa() -> Resposta:
+    return lambda argumentos: mensagem("", parada="refusal")
+
+
+def malformada() -> Resposta:
+    return lambda argumentos: mensagem("isto não é JSON")
+
+
+class ApiDeTeste(ComFluxo):
+    """No lugar do pacote anthropic: uma fila de respostas por tarefa; vazia, responde bem."""
+
+    def __init__(self) -> None:
+        self.redacoes: list[Resposta] = []
+        self.conferencias: list[Resposta] = []
+        self.enviados: list[dict[str, Any]] = []
+        self.messages = self
+
+    def create(self, **argumentos: Any) -> anthropic.types.Message:
+        self.enviados.append(argumentos)
+        propriedades = argumentos["output_config"]["format"]["schema"]["properties"]
+        if "peticao" in propriedades:
+            fila, padrao = self.redacoes, redacao_do_tipo()
+        else:
+            fila, padrao = self.conferencias, conferencia()
+        responder = fila.pop(0) if fila else padrao
+        resultado: anthropic.types.Message = responder(argumentos)
+        return resultado
+
+    def count_tokens(self, **argumentos: Any) -> anthropic.types.MessageTokensCount:
+        return anthropic.types.MessageTokensCount(input_tokens=1_000)
+
+
+class Relogio:
+    def __init__(self) -> None:
+        self.agora = INICIO
+
+    def __call__(self) -> datetime.datetime:
+        self.agora += datetime.timedelta(seconds=1)
+        return self.agora
+
+
+class Ambiente:
+    def __init__(self, tmp_path: Path) -> None:
+        self.raiz = tmp_path / "repo"
+        for pasta in ("dados", "instrucoes", "config"):
+            shutil.copytree(RAIZ / pasta, self.raiz / pasta)
+        self.api = ApiDeTeste()
+        relogio = Relogio()
+        arquivos = Arquivos(self.raiz, relogio=relogio)
+        lida = config.carregar(arquivos)
+        registro = Registro(arquivos)
+        gasto = ControleGasto(lida, registro, relogio=relogio)
+        self.servicos = Servicos(
+            api_claude=ApiClaude(
+                self.api, lida, arquivos, registro, gasto, relogio=relogio, dormir=lambda s: None
+            ),
+            modelo_local=ModeloLocal(lida, arquivos, registro, relogio=relogio),
+            arquivos=arquivos,
+            config=lida,
+            registro=registro,
+            gasto=gasto,
+            relogio=relogio,
+            modo_teste=False,
+        )
+
+    @property
+    def arquivos(self) -> Arquivos:
+        return self.servicos.arquivos
+
+    def rodar(self, casos: list[str] | None = None) -> base.Execucao:
+        return base.rodar(RODADA, casos, self.servicos)
+
+    def pasta(self) -> Path:
+        return self.raiz / "saida" / "base" / RODADA
+
+    def pedidos(self, padrao: str = "*.json") -> list[str]:
+        return self.arquivos.listar("saida/pedidos", padrao)
+
+    def pedido(self, nome: str) -> Pedido:
+        return self.arquivos.ler_json(f"saida/pedidos/{nome}.json", Pedido)
+
+    def desfecho(self, caso: str) -> base.DesfechoBase:
+        return self.arquivos.ler_json(
+            f"saida/base/{RODADA}/{caso}_desfecho.json", base.DesfechoBase
+        )
+
+
+@pytest.fixture
+def amb(tmp_path: Path) -> Ambiente:
+    return Ambiente(tmp_path)
+
+
+def _parte(pedido: Pedido, nome: str) -> str | None:
+    return next((p.texto for p in pedido.partes if p.nome == nome), None)
+
+
+# 1 ------------------------------------------------------------------------
+
+
+ACHADOS = [
+    "123.456.789-09",
+    "12345678909",
+    "12.345.678/0001-90",
+    "12345678000190",
+    "0001234-56.2026.8.26.0100",
+    "01310-100",
+    "(11) 98765-4321",
+    "parte@ficticio.example",
+    "OAB/SP 123.456",
+    "10/03/2026",
+    "10 de março de 2026",
+]
+
+
+@pytest.mark.parametrize("achado", ACHADOS)
+def test_campos_padrao_acha_dado_fora_de_colchete(achado: str) -> None:
+    assert base.campos_fora(f"A parte informou {achado} na inicial.")
+    assert not base.campos_fora(f"A parte informou [{achado}] na inicial.")
+
+
+def test_campos_padrao_nao_acha_lei_nem_valor() -> None:
+    texto = (
+        "Nos termos da Lei 9.099/1995, o autor pede R$ 1.380,00 e R$ 64.840,00, "
+        "em [DATA DE CONTRATAÇÃO], [CPF/CNPJ DA PARTE AUTORA], [OAB/UF Nº]."
+    )
+    assert base.campos_fora(texto) == []
+
+
+# 2 ------------------------------------------------------------------------
+
+
+def test_caso_aprovado_na_primeira_versao(amb: Ambiente) -> None:
+    execucao = amb.rodar(["B01"])
+    assert execucao.parada is None
+    pasta = amb.pasta()
+    gravada = (pasta / "aprovadas" / "B01.md").read_text("utf-8")
+    assert gravada == f"{MARCA}\n\n{sem_marcas(PETICAO_OK)}"
+    assert gravada.splitlines()[0] == MARCA
+    marcada = (pasta / "aprovadas" / "B01_marcada.md").read_text("utf-8")
+    assert marcada == f"{MARCA}\n\n{PETICAO_OK}"
+    ficha = FichaEscolha.model_validate_json(
+        (pasta / "aprovadas" / "B01_ficha_escolha.json").read_text("utf-8")
+    )
+    caso = base.ler_casos(amb.arquivos)[0]
+    resposta = resposta_redacao()
+    assert ficha.id == "B01" and ficha.tipo == caso.tipo and ficha.rotulo == caso.rotulo
+    assert (ficha.area, ficha.materia, ficha.tese) == (caso.area, caso.materia, caso.tese)
+    assert (ficha.rito, ficha.polo) == (caso.rito, caso.polo)
+    assert ficha.situacao_de_fato == caso.situacao_de_fato
+    assert ficha.quando_usar == resposta["quando_usar"]
+    assert ficha.quando_nao_usar == resposta["quando_nao_usar"]
+    assert ficha.fatos_a_substituir == resposta["fatos_a_substituir"]
+    assert ficha.pedidos == resposta["pedidos"]
+    assert ficha.versao_aprovada == 1 and ficha.rodada == RODADA
+    assert ficha.elementos == ["C01", "C03", "C04", "C11", "C12", "C13", "C15", "C14", "C08"]
+    assert ficha.versao_catalogo == "7"
+    desfecho = amb.desfecho("B01")
+    assert desfecho.situacao == "aprovada" and desfecho.versao == 1
+    assert (pasta / "B01_v1_programa.json").is_file()
+    assert not amb.pedidos("*_v2_*")
+
+
+def test_pedido_de_redacao_traz_as_partes(amb: Ambiente) -> None:
+    amb.rodar(["B01"])
+    pedido = amb.pedido(f"{RODADA}_B01_v1_base_redacao_t1")
+    assert pedido.tarefa == "base_redacao" and pedido.formato == "RespostaBase"
+    assert [p.nome for p in pedido.partes] == [
+        "instrucoes",
+        "estrutura",
+        "trecho",
+        "ficha",
+        "conteudo",
+    ]
+    assert _parte(pedido, "instrucoes") == (RAIZ / "instrucoes/base_redacao.md").read_text("utf-8")
+    estrutura = _parte(pedido, "estrutura") or ""
+    assert "# Estrutura montada" in estrutura and "[NOME DA PARTE AUTORA]" in estrutura
+    assert "[DATA DE " in estrutura
+    assert "## Elementos do catálogo (versão 7)" in estrutura
+    assert (_parte(pedido, "conteudo") or "").startswith("## Exemplos do banco")
+    assert json.loads(_parte(pedido, "ficha") or "")["id"] == "B01"
+    conferencia_ = amb.pedido(f"{RODADA}_B01_v1_base_conferencia_t1")
+    assert conferencia_.tarefa == "base_conferencia"
+    assert conferencia_.formato == "RespostaConferenciaBase"
+    assert [p.nome for p in conferencia_.partes] == [
+        "instrucoes",
+        "estrutura",
+        "trecho",
+        "ficha",
+        "conteudo",
+    ]
+    assert json.loads(_parte(conferencia_, "conteudo") or "")["peticao"] == PETICAO_OK
+
+
+# 3 ------------------------------------------------------------------------
+
+
+def test_reprovado_refaz_com_motivo(amb: Ambiente) -> None:
+    amb.api.conferencias.append(conferencia(reprovar={"fundamento": "o art. citado não sustenta"}))
+    amb.rodar(["B01"])
+    pedido = amb.pedido(f"{RODADA}_B01_v2_base_redacao_t1")
+    motivo = _parte(pedido, "motivo") or ""
+    assert "fundamento" in motivo and "o art. citado não sustenta" in motivo
+    assert [p.nome for p in pedido.partes] == [
+        "instrucoes",
+        "estrutura",
+        "trecho",
+        "ficha",
+        "motivo",
+        "conteudo",
+    ]
+    assert amb.desfecho("B01").versao == 2
+
+
+# 4 ------------------------------------------------------------------------
+
+
+def test_programa_reprova_e_conferencia_ainda_roda(amb: Ambiente) -> None:
+    com_cpf = PETICAO_OK.replace("[QUALIFICAÇÃO DA PARTE AUTORA]", "CPF 123.456.789-09")
+    amb.api.redacoes.append(texto(resposta_redacao(com_cpf)))
+    amb.api.conferencias.append(conferencia(reprovar={"coerencia": "fatos contraditórios"}))
+    amb.rodar(["B01"])
+    assert amb.pedidos(f"{RODADA}_B01_v1_base_conferencia_t1.json")
+    programa = json.loads((amb.pasta() / "B01_v1_programa.json").read_text("utf-8"))
+    assert programa["divergencias"]
+    motivo = _parte(amb.pedido(f"{RODADA}_B01_v2_base_redacao_t1"), "motivo") or ""
+    assert "123.456.789-09" in motivo
+    assert "coerencia" in motivo and "fatos contraditórios" in motivo
+
+
+# 5 ------------------------------------------------------------------------
+
+
+def test_segunda_reprovacao_descarta(amb: Ambiente) -> None:
+    amb.api.conferencias += [
+        conferencia(reprovar={"pedidos": "pedido incompatível"}),
+        conferencia(reprovar={"pedidos": "ainda incompatível"}),
+    ]
+    amb.rodar(["B01"])
+    desfecho = amb.desfecho("B01")
+    assert desfecho.situacao == "descartada" and desfecho.causa == "conteúdo"
+    assert "ainda incompatível" in (desfecho.motivo or "")
+    assert not amb.pedidos("*_v3_*")
+    assert not (amb.pasta() / "aprovadas" / "B01.md").exists()
+
+
+# 6 ------------------------------------------------------------------------
+
+
+def test_fora_do_formato_uma_t2(amb: Ambiente) -> None:
+    amb.api.redacoes += [malformada(), malformada()]
+    amb.rodar(["B01"])
+    assert amb.pedidos(f"{RODADA}_B01_v1_base_redacao_t*.json") == [
+        f"saida/pedidos/{RODADA}_B01_v1_base_redacao_t1.json",
+        f"saida/pedidos/{RODADA}_B01_v1_base_redacao_t2.json",
+    ]
+    desfecho = amb.desfecho("B01")
+    assert desfecho.situacao == "descartada" and desfecho.causa == "formato"
+    assert not amb.pedidos("*_base_conferencia_*")
+
+
+def test_fora_do_formato_e_t2_boa_segue(amb: Ambiente) -> None:
+    amb.api.redacoes.append(malformada())
+    amb.rodar(["B01"])
+    assert amb.desfecho("B01").situacao == "aprovada"
+
+
+# 7 ------------------------------------------------------------------------
+
+
+def test_recusa_descarta_sem_segundo_pedido(amb: Ambiente) -> None:
+    amb.api.redacoes.append(recusa())
+    amb.rodar(["B01"])
+    desfecho = amb.desfecho("B01")
+    assert desfecho.situacao == "descartada" and desfecho.causa == "recusa"
+    assert amb.pedidos("*_t2.json") == []
+    assert len(amb.api.enviados) == 1
+
+
+# 8 ------------------------------------------------------------------------
+
+
+def test_conferencia_sem_item_pedido_e_fora_do_formato(amb: Ambiente) -> None:
+    amb.api.conferencias += [conferencia(tirar="cabimento"), conferencia(tirar="cabimento")]
+    amb.rodar(["B01"])
+    assert amb.pedidos(f"{RODADA}_B01_v1_base_conferencia_t2.json")
+    desfecho = amb.desfecho("B01")
+    assert desfecho.situacao == "descartada" and desfecho.causa == "formato"
+    assert not amb.pedidos("*_v2_*")
+
+
+def test_conferencia_com_citacao_a_mais_e_fora_do_formato(amb: Ambiente) -> None:
+    def com_citacao(argumentos: dict[str, Any]) -> anthropic.types.Message:
+        dados = resposta_conferencia(_caso_do_pedido(argumentos))
+        dados["citacoes"] = [{"pergunta": "inventada", "resposta": "passa", "trecho": "x"}]
+        return mensagem(json.dumps(dados))
+
+    amb.api.conferencias += [com_citacao, com_citacao]
+    amb.rodar(["B01"])
+    assert amb.desfecho("B01").causa == "formato"
+
+
+# 9 ------------------------------------------------------------------------
+
+
+def test_pecas_anteriores_so_com_peca_anterior(amb: Ambiente) -> None:
+    casos = {c.id: c for c in base.ler_casos(amb.arquivos)}
+    assert "pecas_anteriores" not in base.itens_da_conferencia(casos["B01"])
+    assert "pecas_anteriores" in base.itens_da_conferencia(casos["B11"])
+    amb.rodar(["B01", "B11"])
+    inicial = _parte(amb.pedido(f"{RODADA}_B01_v1_base_conferencia_t1"), "estrutura") or ""
+    embargos = _parte(amb.pedido(f"{RODADA}_B11_v1_base_conferencia_t1"), "estrutura") or ""
+    assert "pecas_anteriores" not in inicial and "cabimento" in inicial
+    assert "- elementos" in inicial and "- elementos" in embargos
+    assert "pecas_anteriores" in embargos
+    assert amb.desfecho("B01").situacao == amb.desfecho("B11").situacao == "aprovada"
+
+
+# 10 -----------------------------------------------------------------------
+
+
+def test_retomada_nao_repete_pedido(amb: Ambiente) -> None:
+    amb.api.conferencias.append(conferencia(reprovar={"pedidos": "falta pedido"}))
+    amb.rodar(["B01", "B02"])
+    pedidos = amb.pedidos()
+    enviados = len(amb.api.enviados)
+    amb.rodar(["B01", "B02"])
+    assert amb.pedidos() == pedidos
+    assert len(amb.api.enviados) == enviados
+
+
+def test_retomada_depois_de_pausa_continua_de_onde_parou(amb: Ambiente) -> None:
+    def cai(argumentos: dict[str, Any]) -> anthropic.types.Message:
+        raise erro_rede()
+
+    amb.api.conferencias += [cai] * 4
+    execucao = amb.rodar(["B01"])
+    assert execucao.parada == "pausa"
+    assert not (amb.pasta() / "B01_desfecho.json").exists()
+    enviados = len(amb.api.enviados)
+    execucao = amb.rodar(["B01"])
+    assert execucao.parada is None
+    assert amb.desfecho("B01").situacao == "aprovada"
+    # A redação não foi pedida de novo: só a conferência.
+    assert len(amb.api.enviados) == enviados + 1
+
+
+# 11 -----------------------------------------------------------------------
+
+
+def test_opcao_casos_limita(amb: Ambiente) -> None:
+    amb.rodar(["B01", "B11"])
+    feitos = sorted(p.name for p in amb.pasta().glob("*_desfecho.json"))
+    assert feitos == ["B01_desfecho.json", "B11_desfecho.json"]
+
+
+def test_comando_base_com_casos(amb: Ambiente) -> None:
+    assert principal.executar(["base", "--rodada", RODADA, "--casos", "B01,B11"], amb.servicos) == 0
+    feitos = sorted(p.name for p in amb.pasta().glob("*_desfecho.json"))
+    assert feitos == ["B01_desfecho.json", "B11_desfecho.json"]
+
+
+def test_caso_desconhecido_recusado(amb: Ambiente) -> None:
+    assert principal.executar(["base", "--rodada", RODADA, "--casos", "B99"], amb.servicos) == 2
+    assert not amb.api.enviados
+
+
+# 12 -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "argumentos",
+    [
+        ["base"],
+        ["base", "--rodada", "r01"],
+        ["base", "--rodada", "e01"],
+        ["base", "--rodada", "b1"],
+        ["base", "--rodada", "b001"],
+        ["base", "--rodada", "B01"],
+        ["base", "--casos", "B01"],
+    ],
+)
+def test_rodada_precisa_comecar_com_b(amb: Ambiente, argumentos: list[str]) -> None:
+    assert principal.executar(argumentos, amb.servicos) == 2
+    assert not amb.api.enviados
+    assert not (amb.raiz / "saida" / "base").exists()
+
+
+def test_rodada_invalida_recusada_no_modulo(amb: Ambiente) -> None:
+    with pytest.raises(base.ErroBase):
+        base.rodar("r01", None, amb.servicos)
+
+
+# 13 -----------------------------------------------------------------------
+
+
+def _centavos(texto: str) -> list[int]:
+    return [
+        int(v.replace(".", "").replace(",", "")) for v in re.findall(r"R\$\s*([\d.]+,\d{2})", texto)
+    ]
+
+
+def test_casos_base_validos() -> None:
+    lidos = CasosBase.model_validate_json((RAIZ / "dados/base/casos_base.json").read_text("utf-8"))
+    assert lidos.versao == "2026-12-01"
+    assert [c.id for c in lidos.casos] == [f"B{n:02d}" for n in range(1, 21)]
+    # Os rótulos exatos da lista consolidada, pelo catálogo de tipos, que está no git.
+    tipos = CatalogoTipos.model_validate_json(
+        (RAIZ / "dados/catalogo/tipos.json").read_text("utf-8")
+    )
+    rotulos = {t.rotulo for t in tipos.tipos}
+    lida = config.carregar(Arquivos(RAIZ))
+    referencias = lida.geral.referencias_legais
+    alcada = referencias.salario_minimo_centavos * referencias.alcada_em_salarios_minimos
+    assert alcada == 6_484_000
+    for caso in lidos.casos:
+        assert caso.rotulo in rotulos, caso.id
+        assert ROTULO_POR_NOME[caso.tipo] == caso.rotulo, caso.id
+        assert caso.area == "Consumidor"
+        if caso.tipo == "peticao_inicial_jec":
+            soma = sum(sum(_centavos(p)) for p in caso.pedidos_esperados)
+            assert soma <= alcada, caso.id
+            assert caso.peca_anterior is None
+        else:
+            assert caso.peca_anterior, caso.id
+    contagem = [c.tipo for c in lidos.casos]
+    assert contagem.count("peticao_inicial_jec") == 10
+    assert contagem.count("embargos_declaracao") == 6
+    assert contagem.count("manifestacao_ar_negativo") == 4
+
+
+def test_campos_padrao_validos() -> None:
+    lidos = base.ler_campos(Arquivos(RAIZ))
+    assert "[NOME DA PARTE AUTORA]" in lidos.campos and len(lidos.campos) == 15
+    assert lidos.prefixo_livre == ["[DATA DE ", "[NOVO ENDEREÇO DA PARTE RÉ]"]
+
+
+# 14 -----------------------------------------------------------------------
+
+
+def test_instrucoes_sem_treino_de_modelos() -> None:
+    for nome in ("base_redacao.md", "base_conferencia.md"):
+        texto_ = (RAIZ / "instrucoes" / nome).read_text("utf-8")
+        assert "treino de modelos" not in texto_, nome
+        assert "DOCUMENTO SINTÉTICO" not in texto_, nome
+
+
+# 15 -----------------------------------------------------------------------
+
+
+def test_relatorio_sorteia_cinco_com_semente_32(amb: Ambiente) -> None:
+    amb.api.redacoes.append(recusa())  # B01 descartada
+    execucao = amb.rodar()
+    assert execucao.parada is None
+    relatorio = (amb.pasta() / "relatorio.md").read_text("utf-8")
+    aprovados = sorted(f"B{n:02d}" for n in range(2, 21))
+    esperados = sorted(random.Random(32).sample(aprovados, 5))
+    secao = relatorio.split("## Leitura opcional", 1)[1]
+    sorteados = re.findall(r"^- (B\d{2})", secao, re.MULTILINE)
+    assert sorteados == esperados
+    assert "B01: descartada (recusa)" in relatorio
+    assert "B02: aprovada na versão 1" in relatorio
+    assert "US$" in relatorio
+
+
+def test_relatorio_novo_nao_sobrescreve(amb: Ambiente) -> None:
+    amb.rodar(["B01"])
+    amb.rodar(["B02"])
+    assert (amb.pasta() / "relatorio.md").is_file()
+    segundo = (amb.pasta() / "relatorio_2.md").read_text("utf-8")
+    assert "B01: aprovada" in segundo and "B02: aprovada" in segundo

@@ -32,6 +32,8 @@ uv sync
 
 - **Conferir o código (o gate):** `scripts/verificar.sh`. Não gasta nada: nenhum teste chama a API da Claude nem o modelo local.
 - **Comandos da fábrica:** `python -m fabrica <comando>`. Nesta versão inicial nenhum comando existe ainda: o programa recusa qualquer comando. Os comandos previstos (preparação, fichas, avançar, revisar, ensaio, erros plantados, teste dos conferentes, publicação e relatório) entram um a um, nos briefs que os constroem, e cada um é registrado em `docs/ARQUITETURA.md`, seção 8, e neste arquivo.
+- **Base de petições-modelo (brief 032):** `python -m fabrica base --rodada b01 [--casos B01,B11]` escreve e confere pelo Opus as 20 petições-modelo de `dados/base/`, fora da esteira; o resultado fica em `saida/base/<rodada>/`. Desde o brief 033, as partes das petições aprovadas ficam no banco de exemplos, em `saida/banco_exemplos/`, e `--reprovar B03 --motivo "..."` tira do banco as partes de uma petição reprovada.
+- **Catálogo de elementos (brief 033):** `python -m fabrica elementos --importar docs/referencias/elementos_peticoes_catalogo_v7_2026-12-01.md` grava `dados/elementos/catalogo_v7.json`.
 - A chave da API da Claude fica numa variável de ambiente da máquina, nunca num arquivo do repositório.
 
 ## Convivência com o Ollama (modelo local)

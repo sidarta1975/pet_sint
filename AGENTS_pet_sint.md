@@ -114,6 +114,9 @@ O bloco abaixo é escrito no relatório do brief, `docs/docs/doc_<NNN>_<slug>_<A
 - Arquivos alterados (com resumo da mudança em uma linha cada):
 - Arquivos preservados literalmente na área afetada:
 - Testes rodados e resultado (com a saída colada):
+- Modelo que executou (e o do campo `Modelo`, se diferente, com o motivo):
+- Gate: passou / não passou
+- Tentativas: quantas vezes o gate completo rodou até passar
 - Comandos executados:
 - Lista de arquivos para `git add` e texto do commit:
 - Pendências e decisões que ficaram abertas:
@@ -126,11 +129,12 @@ A resposta final da sessão tem três linhas: o caminho do relatório; o que foi
 
 - Briefs e relatórios seguem uma única sequência numérica. O próximo número é o maior encontrado em `docs/briefs/` e `docs/docs/`, mais um.
 - Todo brief escrito fora do repositório é gravado em `docs/briefs/` antes de ser executado. O executor não executa brief que não esteja no disco.
-- O cabeçalho do brief segue `docs/briefs/_modelo.md`. O brief 001 cria esse arquivo com este conteúdo:
+- O cabeçalho do brief segue `docs/briefs/_modelo.md`, com este conteúdo (versão de 03/12/2026; a do brief 001 não tinha o campo `Modelo`):
 
 ```
 # Brief NNN — <título curto>
 
+- Modelo: <fable | opus | sonnet | haiku | local:<modelo do Ollama> | terminal> — <uma linha de motivo>
 - Fase: <número e nome, do PLANO §4>
 - Objetivo: <uma frase>
 - Seções a ler: <PLANO §…; ARQUITETURA §…; armadilhas do PLAN: <áreas>>
@@ -143,10 +147,47 @@ A resposta final da sessão tem três linhas: o caminho do relatório; o que foi
 - Depende de: <briefs anteriores>
 ```
 
-- Todo brief termina com a seção `## Recomendação de execução`: o modelo do Claude recomendado para executá-lo e uma linha de motivo (brief 030).
+### Quem executa o brief: o campo `Modelo` (desde 03/12/2026)
+
+O campo diz quem executa o brief. Não diz qual modelo a fábrica usa: esses ficam no `config/config.toml`. Ele substitui a seção `## Recomendação de execução` (brief 030).
+
+| Valor | Quando |
+|---|---|
+| `fable` | Problema difícil e sem caminho claro; erro que resistiu a duas tentativas; auditoria do projeto |
+| `opus` | Brief que mexe em vários módulos ou exige entender o projeto e decidir |
+| `sonnet` | Brief com escopo, arquivos e aceite definidos: o padrão do pet_sint |
+| `haiku` | Só ler e localizar, sem alterar nada (subagente de busca) |
+| `local:<modelo>` | Brief mecânico executado pelo modelo local, só depois de ativado (abaixo) |
+| `terminal` | Comando pronto, sem julgamento, rodado pelo responsável no Mac, sem sessão do Claude Code (o ensaio e as rodadas). O executor nunca o roda (§6) |
+
+Antes de começar, o executor confere o campo:
+- **Brief com data a partir de 03/12/2026 sem o campo, ou com valor fora da lista:** não executa. Registra a pendência no relatório e para. Não há modelo padrão.
+- **Brief anterior:** a seção "Recomendação de execução" vale como o campo; sem ela, segue como antes. Brief antigo não é reescrito.
+- **Executor diferente do campo:** executa se for o mesmo modelo ou um mais forte (fable, depois opus, sonnet e haiku); se for mais fraco, para e registra. Se o Fable não estiver disponível, o brief marcado `fable` roda no Opus, e o relatório registra a troca.
+- **`local:<modelo>`:** não é executado enquanto o responsável não ativar a execução por modelo local, com a decisão registrada no `CONTEXT_pet_sint.md`. Até lá vale o §6: nenhuma sessão de construção usa o modelo local. A ativação exige:
+  - o primeiro teste da central (no pandora_96) com resultado igual ao do Sonnet;
+  - brief mecânico: 1 a 3 arquivos, teste de aceite já escrito e exemplo no projeto para copiar;
+  - só no MacBook Pro de 48 GB, nunca antes de 23/12/2026, nunca das 02:30 às 08:30 e nunca durante o ensaio, uma rodada ou o comando `base`;
+  - o responsável abre a sessão depois de consultar o porteiro; o executor não carrega nem descarrega modelo (§3);
+  - duas falhas no gate: o mesmo brief vai para o Sonnet.
 
 - Não editar este arquivo, regra ou skill numa sessão de execução, salvo quando o brief tiver esse arquivo como alvo.
 
 ## 11. Certificação
 
 Uma tarefa só está certificada quando: testes verdes, escopo respeitado (nada além do brief), relatório final completo e Resumo, Doing, Backlog e Done do `docs/PLAN.md` atualizados. Ao fim de cada fase de implementação, aplica-se auditoria independente, com validação cruzada em outro modelo, que não o que executou a fase.
+
+## 12. Modelo local fora das sessões de construção
+
+Decididos pelo responsável em 02/12/2026, na resposta à proposta "IA adequada para cada tipo de tarefa". Nenhum dos dois roda dentro de uma sessão do executor, e nenhum muda código.
+
+- **Busca por semelhança nos documentos.** Usa o índice único da central, fora deste repositório, com o `bge-m3`. Pode indexar os documentos do pet_sint (`docs/` e os `.md` da raiz), mas nunca `saida/`, `dados/` nem peça gerada pela fábrica. O pet_sint só é lido: o índice não grava nada aqui.
+- **Segunda opinião sobre a mudança (experimento).**
+  - **Quando:** a partir de 23/12/2026, rodada pelo responsável no Mac com o `gemma3:27b`, sobre a mudança já entregue. Nunca roda durante o ensaio, uma rodada ou o comando `base`, nem das 02:30 às 08:30.
+  - **O que faz:** registra só riscos graves e nunca bloqueia o commit nem a entrega. Os alertas são levados ao Claude no Project, que confere cada um antes de qualquer brief.
+  - **Quando acaba:** depois de 10 briefs, se nenhum alerta era real, o experimento termina. A contagem fica no `CONTEXT_pet_sint.md`.
+
+Não adotados, por não servirem a este projeto:
+- **Investigar com dado real:** não há dado real.
+- **Auditoria em massa pelo modelo local:** exige medir antes a concordância com rótulos já conferidos, e o pet_sint não tem essa base; a auditoria do código é a do §11.
+- **Resumo de log pelo modelo local:** o executor já resume e escreve o commit na própria sessão.

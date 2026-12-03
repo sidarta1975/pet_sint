@@ -2,7 +2,7 @@
 
 **Nome do arquivo:** `ESTADO_ATUAL_pet_sint.md`.
 
-**Versão:** 1 · **Data:** 2026-11-28 · **Medido em:** 2026-11-28
+**Versão:** 3 · **Data:** 2026-12-02 · **Medido em:** 2026-12-02
 
 Situação de hoje. Cada versão nova substitui esta; as anteriores ficam no histórico do git. Todo número vem com a data da medição. Substitui, desde o brief 030, as seções vivas de `docs/PLAN.md`, que fica no lugar só porque testes e briefs antigos o citam. O histórico dos briefs está em `CONTEXT_pet_sint.md`.
 
@@ -14,20 +14,25 @@ A fábrica (`python -m fabrica`) gera petições fictícias do direito brasileir
 
 | Peça | Onde está | Estado | Medição |
 |---|---|---|---|
-| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Pronta para o ensaio, ainda não rodado | 34 arquivos de código no mypy (2026-11-28) |
-| Gate | `scripts/verificar.sh` | Em uso | 1231 testes passando no Mac (2026-11-28, brief 030) |
+| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Ensaio `e01` rodado em 2026-11-28: 42 chamadas, US$ 0,67; as três peças descartadas na terceira versão, sobretudo pelas regras de comparação de forma (`saida/conferencias/e01_*_v3.json`, no Mac) | 36 arquivos de código no mypy (2026-12-02) |
+| Base de petições-modelo: comando `base`, fora da esteira | `fabrica/base.py`, `dados/base/`, `instrucoes/base_*.md` | Construído no brief 032; catálogo de elementos e banco de exemplos no brief 033; espera o responsável rodar | 20 casos (2026-12-01) |
+| Catálogo de elementos, versão 7 | `docs/referencias/elementos_peticoes_catalogo_v7_2026-12-01.md`, `dados/elementos/` | Aprovado pelo responsável em 2026-12-02; importado no brief 033 | 213 elementos; mapa dos 3 tipos do MVP (2026-12-02) |
+| Banco de exemplos de elementos | `fabrica/elementos.py`; `saida/banco_exemplos/` (fora do git) | Construído no brief 033; vazio até a primeira rodada da base | — |
+| Gate | `scripts/verificar.sh` | Em uso | 1320 testes passando no Mac (2026-12-02, brief 033) |
 | Entrega | `scripts/entregar.sh <NNN>` e `scripts/entregar.sh --documentos` | Em uso | Dois commits por brief, código e documentos (brief 030) |
 | Ambiente do Python | `uv.lock`, `.python-version`; `uv sync` recria o `.venv` | Em uso | Python 3.12.14 (2026-11-28) |
 | Dados aprovados | `dados/` | Aprovados; textos de lei conferidos | 56 dispositivos na tabela de normas (2026-11-28, brief 028) |
-| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 7 arquivos |
+| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 9 arquivos (2026-12-01) |
 | Roteiro do ensaio | `docs/roteiros/roteiro_ensaio_2026-11-21.md` | Pronto | — |
 
 ## 3. Em andamento
 
 | O quê | Brief | Situação |
 |---|---|---|
-| Adaptação aos padrões da máquina e correções do teste real | 030 | Executado em 2026-11-28, no ramo `auditoria-029` |
-| Ensaio de três peças | 024 | Espera o responsável |
+| Base de 20 petições-modelo pelo Opus | 032 | Entregue em 2026-12-01, no ramo `base-032`; espera a integração |
+| Catálogo de elementos e banco de exemplos na base | 033 (versão 2) | Entregue em 2026-12-02, no mesmo ramo `base-032`; espera a integração e o responsável rodar as 10 primeiras petições |
+| Base de petições (versão anterior) | 031 | Escrito e não executado, substituído pelo 032 |
+| Ensaio de três peças | 024 | Rodado (`e01`, 2026-11-28); as três peças descartadas na terceira versão |
 
 Linhas que vinham de `docs/PLAN.md`, Doing:
 
@@ -65,6 +70,43 @@ Briefs previstos pela ordem de construção (PLANO, seção 4). Ainda não escri
 - 025 · Rodada do MVP: roteiro para o responsável e leitura do relatório (Fase 13) · não iniciado · — · —
 
 ## 5. Decisões em vigor
+
+Decisões do responsável de 2026-12-01, aplicadas pelo brief 032:
+
+1. **Petição sintética é peça-modelo.** Um agente de IA recebe o caso do usuário, escolhe na base a petição-modelo mais próxima e a adapta. O valor está nos fatos de exemplo, na tese, nos fundamentos e nos pedidos.
+2. **Todo dado de identificação é campo padrão**, em maiúsculas entre colchetes: nomes e qualificação das partes; CPF, CNPJ e endereço; cidade, comarca e juízo; número do processo; datas e local; nome do advogado e OAB. Valores em dinheiro, durações e quantidades continuam concretos.
+3. **A base de 20 é escrita direto pelo Opus**, numa chamada por petição, com esforço alto, fora da esteira. Outra chamada do Opus, separada, confere. Reprovada, a peça é refeita uma vez; reprovada de novo, é descartada.
+4. **As regras do programa só reprovam erro objetivo:** dado de identificação fora de campo padrão; citação fora da tabela de leis conferida; termo de lei revogada. Nenhuma comparação de forma.
+5. **A marca "DOCUMENTO SINTÉTICO — FICTÍCIO" é inserida pelo programa** na primeira linha do arquivo gravado. Nunca é pedida ao modelo e nunca reprova.
+6. **Cada petição aprovada sai com a ficha de escolha:** tipo, área, matéria, tese, situação de fato, rito, polo, pedidos, quando usar, quando não usar e os fatos a substituir.
+7. **Os 20 casos são os de `dados/base/casos_base.json`:** 10 petições iniciais em juizado especial cível, 6 embargos de declaração e 4 manifestações sobre aviso de recebimento negativo.
+
+Decisões do responsável de 2026-12-02, aplicadas pelo brief 033 (as de 6 a 11 foram tomadas no Project, não pelo executor):
+
+1. **O catálogo v7 é a fonte do banco de exemplos.** O código do elemento (C01 a K29) é fixo e é a chave do banco. O mapa das fontes não entra no repositório nem no banco.
+2. **O banco guarda partes de peça, não peças inteiras.** Cada parte marcada de uma peça aprovada vira um exemplo do elemento.
+3. **Ao escrever, o redator busca no banco, reavalia e decide:** usa o exemplo como está, adapta ou recusa, com o motivo. Toda adaptação vira exemplo novo, ligado ao de origem.
+4. **Cada exemplo guarda o histórico:** usos aceitos, adaptações, recusas e erros apontados pela conferência.
+5. **O programa confia no banco sem curadoria humana.** A escolha dos exemplos usa o histórico; a leitura humana é opcional.
+6. **A estrutura aprovada continua decidindo os títulos e a ordem dos blocos**, onde o esqueleto do catálogo difere.
+7. **Marcadores no texto, não campo duplicado**: um comentário de Markdown numa linha própria.
+8. **O programa reprova só três falhas de marcação, todas objetivas:** código fora do catálogo ou do tipo; `base` não oferecida ou de outro código; obrigatório do tipo sem parte marcada.
+9. **Pontos abertos do catálogo ficam fora do banco:** ficha com "[conferir]" (E03, I08, I19 e K08) não entra no mapa. No recurso especial (H16), o exemplo traz a data do acórdão recorrido, e o tópico de relevância aparece quando o acórdão for publicado depois de 3/9/2026.
+10. **Exemplo com dois ou mais erros apontados deixa de ser oferecido**; continua no banco, com o histórico.
+11. **A base roda em ordem (B01 a B20), e o banco é atualizado a cada peça aprovada.**
+12. **Primeiro, 10 petições para o responsável aprovar:** B01, B03, B05, B07, B09, B11, B13, B16, B17 e B20. A que ele reprovar sai do banco pelo `--reprovar`; os outros 10 casos só rodam depois da leitura dele.
+
+Decisões do responsável de 2026-12-02 sobre quem executa os briefs (resposta à proposta "IA adequada para cada tipo de tarefa"; regras no `AGENTS_pet_sint.md`, §9, §10 e §12):
+
+1. **Todo brief com data a partir de 03/12/2026 traz o campo `Modelo` no cabeçalho.** Sem o campo, ou com valor fora da lista, o brief não é executado. O campo substitui a seção "Recomendação de execução"; os briefs anteriores não são reescritos.
+2. **O relatório registra o modelo que executou, se o gate passou e em quantas tentativas.**
+3. **Fable sempre com Opus de reserva.**
+4. **Execução de brief pelo modelo local: aceita, mas ainda não ativada.** Depende do primeiro teste da central no pandora_96 e só vale a partir de 23/12/2026, fora do ensaio, das rodadas, do comando `base` e do horário das 02:30 às 08:30.
+5. **Fora das sessões de construção:** busca por semelhança nos documentos (índice da central, só leitura) e segunda opinião do `gemma3:27b` como experimento a partir de 23/12/2026, sem bloquear nada.
+6. **Não adotados:** investigação com dado real, auditoria em massa e resumo de log pelo modelo local.
+
+Decisões anteriores:
+
 
 - O modelo local continua o `gemma3:27b`, na porta 11434; ocupa cerca de 22 GB num teto de 26 GB, e o porteiro diz a cada `avancar` se cabe (2026-11-28, brief 030, decisão 1).
 - Recusa da API (`stop_reason: refusal`): não se faz o segundo pedido igual; a peça vai direto ao destino de §5.12.8, com a causa "recusa" registrada (2026-11-28, brief 030, decisão 4).
@@ -121,6 +163,10 @@ As regras do executor estão em `AGENTS_pet_sint.md`. Exceções ao padrão comu
 - **instrucoes/** — Parece prático escrever o texto enviado ao modelo dentro do módulo que faz o pedido. O texto escaparia do congelamento, que só calcula a impressão digital da pasta `instrucoes/`, e a versão gravada em cada peça não diria nada. Em vez disso: cada instrução num arquivo de `instrucoes/`, criado pelo brief do módulo que a usa, e lido pelo código. Origem: revisão da fila de briefs, 2026-11-21.
 
 ## 7. Pendências
+
+Pendências de Sidarta Borges abertas pelos briefs 032 e 033 (2026-12-02):
+
+- **Aceitar o pedido de integração do ramo `base-032` em `main`** (briefs 032 e 033) e depois rodar `python -m fabrica base --rodada b01 --casos B01,B03,B11` (cerca de US$ 1,50); se os três saírem bem, as 10 petições da decisão 12 (US$ 6 a 9); ler as versões limpas, reprovar com `--reprovar` as que não servirem e só então rodar os outros 10 casos. Roteiro no relatório do 033, que substitui o do 032.
 
 Pendências de Sidarta Borges, como estavam em `docs/PLAN.md`:
 
@@ -232,7 +278,7 @@ Quadro "Padrão por padrão", copiado de `historico/adaptacoes_pet_sint_aos_padr
 | 12 | Ambiente reproduzível: `uv` com `uv.lock`; `verificar.sh` acha as ferramentas no `.venv`, no caminho de busca ou pelo `uvx` | `pip` à mão, sem travamento; `scripts/verificar.sh` exige o `.venv` no caminho de busca | Adotar `uv` com `uv.lock`. `uv sync` recria o ambiente; `verificar.sh` acha as ferramentas como o do porteiro | Um comando recria o ambiente quebrado, sem depender de quem o montou |
 | 13 | Comandos e prompts sozinhos num bloco, sem comentário dentro; explicação fora do bloco | Já segue | — | — |
 | 14 | Princípios de modularidade, simplicidade e qualidade, e dados tratados por inteiro | Já segue: a peça vai inteira ao conferente; se não cabe no modelo local, o Opus a confere inteira, sem cortar | — | Conforme; fica registrado no ESTADO_ATUAL |
-| 15 | Todo brief termina com o modelo do Claude recomendado para executá-lo, com uma linha de motivo | Não tem | Acrescentar ao modelo de brief (`docs/briefs/_modelo.md`) | Formalidade comum a todos os projetos |
+| 15 | Todo brief termina com o modelo do Claude recomendado para executá-lo, com uma linha de motivo | Não tem | Acrescentar ao modelo de brief (`docs/briefs/_modelo.md`). Substituída em 03/12/2026 pelo campo `Modelo` no cabeçalho (`AGENTS_pet_sint.md` §10) | Formalidade comum a todos os projetos |
 | 16 | `ESTADO_ATUAL` registra o que o projeto adotou das referências comuns | Não existe | Seção 8 do `ESTADO_ATUAL_pet_sint.md`, com este quadro | Mostra, para qualquer sessão, o que vale e por quê |
 
 **Considerados e não adotados agora:**

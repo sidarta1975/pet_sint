@@ -191,6 +191,8 @@ Tarefa = Literal[
     "copia_com_erro",
     "verificacao_copia",
     "conferente_local",
+    "base_redacao",  # brief 032
+    "base_conferencia",  # brief 032
 ]
 
 ROTULO_POR_NOME: dict[str, str] = {
@@ -1304,6 +1306,216 @@ class Metadados(Modelo):
 
 
 # ---------------------------------------------------------------------------
+# Base de petições-modelo (brief 032), fora da esteira
+# ---------------------------------------------------------------------------
+
+ItemConferenciaBase = Literal[
+    "cabimento",
+    "competencia_enderecamento",
+    "prazo_e_momento",
+    "legitimidade",
+    "pedidos",
+    "fundamento",
+    "coerencia",
+    "pecas_anteriores",
+    "argumentacao_suficiente",
+    "texto_generico",
+    "campos_padrao",
+    "tese_serve_aos_fatos",
+    "descricao_de_uso",
+    "elementos",  # brief 033
+]
+CausaDescarteBase = Literal["formato", "recusa", "conteúdo"]
+
+
+class CasoBase(Modelo):
+    id: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    tipo: NomeCurto
+    rotulo: RotuloTipo
+    area: str
+    materia: str
+    tese: str
+    rito: str
+    polo: str
+    situacao_de_fato: str
+    pedidos_esperados: list[str]
+    complexidade: Complexidade
+    estilo: Estilo
+    peca_anterior: str | None
+
+
+class CasosBase(Modelo):
+    versao: str
+    casos: list[CasoBase]
+
+
+class CamposPadrao(Modelo):
+    campos: list[str]
+    prefixo_livre: list[str]
+
+
+class RecusaExemplo(Modelo):
+    """Exemplo do banco recusado pelo redator, com o motivo (brief 033)."""
+
+    exemplo: str
+    motivo: str
+
+
+class RespostaBase(Modelo):
+    peticao: str
+    quando_usar: str
+    quando_nao_usar: str
+    fatos_a_substituir: list[str]
+    pedidos: list[str]
+    recusas: list[RecusaExemplo]  # brief 033
+
+
+class ItemBase(Modelo):
+    item: ItemConferenciaBase
+    resposta: RespostaItem
+    trecho: str
+
+
+class CitacaoConferidaBase(Modelo):
+    pergunta: str
+    resposta: RespostaItem
+    trecho: str
+
+
+class RespostaConferenciaBase(Modelo):
+    itens: list[ItemBase]
+    citacoes: list[CitacaoConferidaBase]
+
+
+class FichaEscolha(Modelo):
+    id: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    tipo: NomeCurto
+    rotulo: RotuloTipo
+    area: str
+    materia: str
+    tese: str
+    rito: str
+    polo: str
+    situacao_de_fato: str
+    quando_usar: str
+    quando_nao_usar: str
+    fatos_a_substituir: list[str]
+    pedidos: list[str]
+    versao_aprovada: int
+    rodada: str
+    elementos: list[str]  # brief 033: códigos na ordem da primeira aparição
+    versao_catalogo: Literal["7"]
+
+
+class ResultadoProgramaBase(Modelo):
+    """`<id>_v<k>_programa.json`: o que o programa achou na petição (brief 032)."""
+
+    divergencias: list[Divergencia]
+    perguntas: list[str]
+
+
+class DesfechoBase(Modelo):
+    """`<id>_desfecho.json`: o caso concluído; com ele, a retomada pula o caso (brief 032)."""
+
+    id: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    situacao: Literal["aprovada", "descartada"]
+    versao: int | None
+    causa: CausaDescarteBase | None
+    motivo: str | None
+
+
+# ---------------------------------------------------------------------------
+# Catálogo de elementos e banco de exemplos (brief 033), só do comando `base`
+# ---------------------------------------------------------------------------
+
+CodigoElemento = Annotated[str, Field(pattern=r"^[CDEGHIJK]\d{2}$")]
+PesoElemento = Literal["ALTO", "MEDIO", "BAIXO"]
+EventoBanco = Literal[
+    "criado", "usado", "adaptado", "recusado", "erro_apontado", "reprovado_pelo_responsavel"
+]
+
+
+class ElementoCatalogo(Modelo):
+    codigo: CodigoElemento
+    nome: str
+    familia: Annotated[str, Field(pattern=r"^[CDEGHIJK]$")]
+    nivel: Annotated[int, Field(ge=1, le=4)]
+    presenca: str
+    peso: PesoElemento
+    funcao: str
+    onde_aparece: str
+    fundamento: str
+    subelementos: str
+    consequencia: str
+    erros_comuns: str
+    ordem_tipica: str
+    fontes: str
+    conferir: bool
+
+
+class CatalogoElementos(Modelo):
+    versao: Literal["7"]
+    elementos: list[ElementoCatalogo]
+
+
+class MapaTipo(Modelo):
+    tipo: NomeCurto
+    blocos: dict[str, list[str]]  # bloco → códigos ou "sem_codigo"
+    obrigatorios: list[CodigoElemento]
+    peca_inteira: list[CodigoElemento]
+
+
+class MapaTipos(Modelo):
+    versao_catalogo: Literal["7"]
+    tipos: list[MapaTipo]
+
+
+class ExemploElemento(Modelo):
+    """`saida/banco_exemplos/exemplos/<codigo>/<id>.json`, gravado uma vez."""
+
+    id: str
+    codigo: str  # código do catálogo ou "sem_codigo"
+    tipo: NomeCurto
+    materia: str
+    tese: str
+    polo: str
+    bloco_titulo: str
+    texto: str
+    rodada: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    versao_aprovada: int
+    pai: str | None
+    versao_catalogo: Literal["7"]
+    criado_em: datetime.datetime
+
+
+class EventoExemplo(Modelo):
+    """Uma linha de `saida/banco_exemplos/eventos.jsonl`, só acrescentado."""
+
+    exemplo: str
+    evento: EventoBanco
+    rodada: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    versao: int | None
+    motivo: str
+    novo_exemplo: str | None
+    item: str | None
+    quando: datetime.datetime
+
+
+class RecusasIgnoradasBase(Modelo):
+    """`<id>_recusas_ignoradas.json`: recusas de exemplo não oferecido (brief 033)."""
+
+    recusas: list[RecusaExemplo]
+
+
+class OferecidosBase(Modelo):
+    """`<id>_v<k>_oferecidos.json`: os ids dos exemplos oferecidos no pedido (brief 033)."""
+
+    exemplos: list[str]
+
+
+# ---------------------------------------------------------------------------
 # Esquema das respostas estruturadas
 # ---------------------------------------------------------------------------
 
@@ -1317,6 +1529,8 @@ MODELOS_RESPOSTA: dict[str, type[Modelo]] = {
     "RespostaDesempate": RespostaDesempate,
     "RespostaCopiaOpus": RespostaCopiaOpus,
     "RespostaVerificacao": RespostaVerificacao,
+    "RespostaBase": RespostaBase,  # brief 032
+    "RespostaConferenciaBase": RespostaConferenciaBase,  # brief 032
 }
 
 
@@ -1388,6 +1602,8 @@ class ConfigTarefas(Modelo):
     conferencia_opus: ConfigTarefa
     copia_com_erro: ConfigTarefa
     verificacao_copia: ConfigTarefa
+    base_redacao: ConfigTarefa  # brief 032
+    base_conferencia: ConfigTarefa  # brief 032
 
 
 class ConfigApi(Modelo):

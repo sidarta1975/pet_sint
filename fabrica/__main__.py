@@ -19,6 +19,8 @@ from typing import Any
 import anthropic
 
 from fabrica import (
+    base,
+    elementos,
     erros_plantados,
     estado,
     estruturas,
@@ -356,8 +358,86 @@ def comando_testar(argumentos: Sequence[str], servicos: Servicos, ler_linha: Ler
     return 0
 
 
+def comando_base(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha) -> int:
+    """Escreve e confere a base de petições-modelo, fora da esteira (brief 032);
+    `--reprovar` retira do banco os exemplos de uma peça reprovada (brief 033)."""
+    opcoes = _opcoes(argumentos, ["--rodada", "--casos", "--reprovar", "--motivo"])
+    uso = (
+        "uso: python -m fabrica base --rodada bNN [--casos B01,B11]\n"
+        '     python -m fabrica base --rodada bNN --reprovar B03 --motivo "texto do motivo"'
+    )
+    if opcoes is None or "--rodada" not in opcoes:
+        print(uso, file=sys.stderr)
+        return 2
+    if "--reprovar" in opcoes or "--motivo" in opcoes:
+        if "--casos" in opcoes or "--reprovar" not in opcoes or "--motivo" not in opcoes:
+            print(uso, file=sys.stderr)
+            return 2
+        return _reprovar_base(opcoes, servicos)
+    casos = opcoes["--casos"].split(",") if "--casos" in opcoes else None
+    try:
+        execucao = base.rodar(opcoes["--rodada"], casos, servicos, avisar=avisar)
+    except base.ErroBase as erro:
+        print(f"base recusado: {erro}", file=sys.stderr)
+        print(uso, file=sys.stderr)
+        return 2
+    except ErroApi as erro:
+        print(f"base parou: {erro}", file=sys.stderr)
+        return 2
+    if execucao.parada is not None:
+        print(
+            f"parado ({execucao.parada}): rode o mesmo comando de novo para retomar; "
+            "o que já foi feito não é pedido de novo.",
+            file=sys.stderr,
+        )
+        return 1
+    aprovadas = sum(d.situacao == "aprovada" for d in execucao.desfechos.values())
+    print(f"base: {aprovadas} aprovada(s) de {len(execucao.desfechos)} caso(s).")
+    print(f"relatório em {execucao.relatorio}")
+    return 0
+
+
+def _reprovar_base(opcoes: dict[str, str], servicos: Servicos) -> int:
+    try:
+        feita = base.reprovar(
+            opcoes["--rodada"], opcoes["--reprovar"], opcoes["--motivo"], servicos
+        )
+    except base.ErroBase as erro:
+        print(f"base recusado: {erro}", file=sys.stderr)
+        return 2
+    if not feita.nova:
+        print(f"{opcoes['--reprovar']} já estava reprovada; nada foi gravado ({feita.nota}).")
+        return 0
+    print(
+        f"{opcoes['--reprovar']} reprovada: {len(feita.exemplos)} exemplo(s) retirado(s) "
+        f"do banco; nota em {feita.nota}"
+    )
+    return 0
+
+
+def comando_elementos(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha) -> int:
+    """Importa o catálogo de elementos v7 para `dados/elementos/` (brief 033)."""
+    uso = "uso: python -m fabrica elementos --importar <caminho do catálogo .md>"
+    opcoes = _opcoes(argumentos, ["--importar"])
+    if not opcoes or "--importar" not in opcoes:
+        print(uso, file=sys.stderr)
+        return 2
+    destino = servicos.arquivos.raiz / elementos.CATALOGO
+    try:
+        catalogo = elementos.importar(Path(opcoes["--importar"]), destino)
+    except (elementos.ErroCatalogo, OSError) as erro:
+        print(f"elementos recusado: {erro}", file=sys.stderr)
+        return 2
+    print(
+        f"catálogo v{catalogo.versao}: {len(catalogo.elementos)} elementos em {elementos.CATALOGO}"
+    )
+    return 0
+
+
 COMANDOS: dict[str, Comando] = {
     "avancar": comando_avancar,
+    "base": comando_base,
+    "elementos": comando_elementos,
     "erros": comando_erros,
     "ensaio": comando_ensaio,
     "fichas": comando_fichas,
