@@ -1,5 +1,6 @@
 # Brief NNN — <título curto>
 
+- Modelo: <fable | opus | sonnet | haiku | local:<modelo do Ollama> | terminal> — <uma linha de motivo>
 - Fase: <número e nome, do PLANO §4>
 - Objetivo: <uma frase>
 - Seções a ler: <PLANO §…; ARQUITETURA §…; armadilhas do PLAN: <áreas>>
@@ -10,7 +11,3 @@
 - Critério de conclusão: <o da fase no PLANO, ou parte dele>
 - Fora do escopo:
 - Depende de: <briefs anteriores>
-
-## Recomendação de execução
-
-<modelo do Claude recomendado para executar o brief>: <uma linha de motivo>

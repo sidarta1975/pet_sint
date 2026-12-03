@@ -96,6 +96,15 @@ Decisões do responsável de 2026-12-02, aplicadas pelo brief 033 (as de 6 a 11 
 11. **A base roda em ordem (B01 a B20), e o banco é atualizado a cada peça aprovada.**
 12. **Primeiro, 10 petições para o responsável aprovar:** B01, B03, B05, B07, B09, B11, B13, B16, B17 e B20. A que ele reprovar sai do banco pelo `--reprovar`; os outros 10 casos só rodam depois da leitura dele.
 
+Decisões do responsável de 2026-12-02 sobre quem executa os briefs (resposta à proposta "IA adequada para cada tipo de tarefa"; regras no `AGENTS_pet_sint.md`, §9, §10 e §12):
+
+1. **Todo brief com data a partir de 03/12/2026 traz o campo `Modelo` no cabeçalho.** Sem o campo, ou com valor fora da lista, o brief não é executado. O campo substitui a seção "Recomendação de execução"; os briefs anteriores não são reescritos.
+2. **O relatório registra o modelo que executou, se o gate passou e em quantas tentativas.**
+3. **Fable sempre com Opus de reserva.**
+4. **Execução de brief pelo modelo local: aceita, mas ainda não ativada.** Depende do primeiro teste da central no pandora_96 e só vale a partir de 23/12/2026, fora do ensaio, das rodadas, do comando `base` e do horário das 02:30 às 08:30.
+5. **Fora das sessões de construção:** busca por semelhança nos documentos (índice da central, só leitura) e segunda opinião do `gemma3:27b` como experimento a partir de 23/12/2026, sem bloquear nada.
+6. **Não adotados:** investigação com dado real, auditoria em massa e resumo de log pelo modelo local.
+
 Decisões anteriores:
 
 
@@ -269,7 +278,7 @@ Quadro "Padrão por padrão", copiado de `historico/adaptacoes_pet_sint_aos_padr
 | 12 | Ambiente reproduzível: `uv` com `uv.lock`; `verificar.sh` acha as ferramentas no `.venv`, no caminho de busca ou pelo `uvx` | `pip` à mão, sem travamento; `scripts/verificar.sh` exige o `.venv` no caminho de busca | Adotar `uv` com `uv.lock`. `uv sync` recria o ambiente; `verificar.sh` acha as ferramentas como o do porteiro | Um comando recria o ambiente quebrado, sem depender de quem o montou |
 | 13 | Comandos e prompts sozinhos num bloco, sem comentário dentro; explicação fora do bloco | Já segue | — | — |
 | 14 | Princípios de modularidade, simplicidade e qualidade, e dados tratados por inteiro | Já segue: a peça vai inteira ao conferente; se não cabe no modelo local, o Opus a confere inteira, sem cortar | — | Conforme; fica registrado no ESTADO_ATUAL |
-| 15 | Todo brief termina com o modelo do Claude recomendado para executá-lo, com uma linha de motivo | Não tem | Acrescentar ao modelo de brief (`docs/briefs/_modelo.md`) | Formalidade comum a todos os projetos |
+| 15 | Todo brief termina com o modelo do Claude recomendado para executá-lo, com uma linha de motivo | Não tem | Acrescentar ao modelo de brief (`docs/briefs/_modelo.md`). Substituída em 03/12/2026 pelo campo `Modelo` no cabeçalho (`AGENTS_pet_sint.md` §10) | Formalidade comum a todos os projetos |
 | 16 | `ESTADO_ATUAL` registra o que o projeto adotou das referências comuns | Não existe | Seção 8 do `ESTADO_ATUAL_pet_sint.md`, com este quadro | Mostra, para qualquer sessão, o que vale e por quê |
 
 **Considerados e não adotados agora:**
