@@ -53,10 +53,15 @@
   .reprovar { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 10px; background: #FDF6F0; }
   .campo { display: flex; flex-direction: column; gap: 6px; }
   .campo label { font-size: 13px; font-weight: 600; color: #9A4A0B; }
-  .campo textarea { padding: 10px; border: 1px solid #E0B38E; border-radius: 8px; font-size: 14px; resize: vertical; background: #FFFFFF; }
+  .campo textarea { padding: 10px; border: 1px solid #E0B38E; border-radius: 8px; font-size: 14px; resize: vertical; background: #FFFFFF; width: 100%; overflow-x: hidden; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   .campo textarea.serif { font-size: 15px; font-family: Georgia, "Times New Roman", serif; }
   .efeito { font-size: 13px; line-height: 1.5; color: #22221F; border-top: 1px solid #EBD3BE; padding-top: 10px; white-space: pre-line; }
   .situacao { font-size: 12px; color: #5F5E57; }
+  .salvar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .salvar button { min-height: 44px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; border: 1px solid #C2620F; background: #C2620F; color: #FFFFFF; }
+  .salvar button:disabled { background: #FFFFFF; color: #B9B7AE; border-color: #E3E2DC; cursor: default; }
+  .estado-salvo { font-size: 13px; font-weight: 600; color: #1F4FB8; }
+  .estado-salvo.sujo { color: #9A4A0B; }
   .situacao.erro { color: #9A4A0B; font-weight: 600; }
   .outras { font-size: 12px; color: #5F5E57; border-top: 1px dashed #E3E2DC; padding-top: 8px; }
   .troca { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: #EEF2FB; font-size: 13px; line-height: 1.45; }
@@ -129,6 +134,7 @@ const estado = {
   rodadas: [], rodada: null, peticoes: [], correcoes: [], atual: null, peticao: null,
   filtro: "todos", escolhido: null, porParte: false, parecidos: null,
   abertos: {}, rascunhos: {}, mensagens: {},
+  sujos: {}, salvosEm: {},  // alterações não salvas e o horário do último salvamento
 };
 
 const EFEITO = {
@@ -223,6 +229,7 @@ async function salvar(t, rodada, id, decisao) {
   const corpo = { rodada, id, trecho: t.trecho, decisao, motivo: "", versao: "" };
   if (decisao === "reprovo") {
     corpo.motivo = rascunho.motivo; corpo.versao = rascunho.versao;
+    delete estado.sujos[k];  // o campo pode mudar de novo enquanto o pedido vai
     if (!corpo.motivo.trim() && !corpo.versao.trim()) {
       estado.abertos[k] = true;
       estado.mensagens[k] = { erro: true, texto: "Preencha o motivo, a versão correta ou os dois; sem eles, a reprovação não é salva." };
@@ -232,9 +239,15 @@ async function salvar(t, rodada, id, decisao) {
   }
   try {
     await enviar("/api/decisao", corpo);
-    estado.mensagens[k] = { erro: false, texto: decisao ? "Salvo no formulário." : "Decisão apagada." };
-    if (decisao !== "reprovo") { delete estado.abertos[k]; delete estado.rascunhos[k]; }
+    if (decisao === "reprovo") {
+      delete estado.mensagens[k];
+      estado.salvosEm[k] = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    } else {
+      estado.mensagens[k] = { erro: false, texto: decisao ? "Aprovado e salvo no formulário." : "Decisão apagada." };
+      delete estado.abertos[k]; delete estado.rascunhos[k]; delete estado.salvosEm[k];
+    }
   } catch (falha) {
+    if (decisao === "reprovo") estado.sujos[k] = true;
     estado.mensagens[k] = { erro: true, texto: falha.message };
   }
   await recarregar();
@@ -254,7 +267,6 @@ function aoClicar(t, rodada, id, botao) {
   estado.abertos[k] = true;
   const r = estado.rascunhos[k] || { motivo: t.motivo || "", versao: t.versao || "" };
   if (r.motivo.trim() || r.versao.trim()) return salvar(t, rodada, id, "reprovo");
-  estado.mensagens[k] = { erro: false, texto: "Preencha um dos campos ou os dois; a reprovação é salva ao sair do campo." };
   desenhar();
 }
 
@@ -265,16 +277,30 @@ function cartao(t, rodada, id, compacto) {
   const aberto = t.decisao === "reprovo" || estado.abertos[k];
   const rascunho = estado.rascunhos[k] || { motivo: t.motivo || "", versao: t.versao || "" };
   const classe = "cartao" + (t.decisao === "aprovo" ? " aprovado" : aberto ? " reprovado" : "") + (!compacto && estado.escolhido === t.trecho ? " escolhido" : "");
+  const temTexto = (r) => !!(r.motivo.trim() || r.versao.trim());
+  const salva = t.decisao === "reprovo";
+  const podeSalvar = temTexto(rascunho) && (estado.sujos[k] || !salva);
+  const avisoSalvo = () => estado.sujos[k] ? "Alterações não salvas"
+    : salva ? (estado.salvosEm[k] ? "Correção salva às " + estado.salvosEm[k] : "Correção salva") : "";
   const mudar = (campo) => (ev) => {
     estado.rascunhos[k] = { ...(estado.rascunhos[k] || rascunho), [campo]: ev.target.value };
-    const efeitoNo = ev.target.closest(".reprovar").querySelector(".efeito-texto");
+    estado.sujos[k] = true;
+    const quadro = ev.target.closest(".reprovar");
     const r = estado.rascunhos[k];
-    efeitoNo.textContent = efeito(r.motivo.trim(), r.versao.trim());
+    quadro.querySelector(".efeito-texto").textContent = efeito(r.motivo.trim(), r.versao.trim());
+    quadro.querySelector(".salvar button").disabled = !temTexto(r);
+    const aviso = quadro.querySelector(".estado-salvo");
+    aviso.textContent = avisoSalvo();
+    aviso.classList.add("sujo");
+  };
+  const gravar = () => {
+    const r = estado.rascunhos[k] || rascunho;
+    if (temTexto(r) && (estado.sujos[k] || !salva)) salvar(t, rodada, id, "reprovo");
   };
   const sair = () => {
     const r = estado.rascunhos[k] || rascunho;
-    if (r.motivo.trim() || r.versao.trim()) salvar(t, rodada, id, "reprovo");
-    else if (t.decisao === "reprovo") { estado.mensagens[k] = { erro: true, texto: "Sem motivo e sem versão correta a reprovação não muda; a anterior continua salva." }; desenhar(); }
+    if (temTexto(r)) gravar();
+    else if (salva) { estado.mensagens[k] = { erro: true, texto: "Sem motivo e sem versão correta a reprovação não muda; a anterior continua salva." }; desenhar(); }
   };
   const idM = "motivo-" + k.replace(/[^a-zA-Z0-9]/g, "-");
   const idV = "versao-" + k.replace(/[^a-zA-Z0-9]/g, "-");
@@ -303,11 +329,15 @@ function cartao(t, rodada, id, compacto) {
       el("div", { style: "font-size: 13px; color: #4A4943" }, "Preencha um dos campos ou os dois."),
       el("div", { class: "campo" },
         el("label", { for: idM }, "1. Motivo do erro"),
-        (() => { const a = el("textarea", { id: idM, rows: "2", placeholder: "O que está errado e por quê, em linguagem comum", oninput: mudar("motivo"), onchange: sair }); a.value = rascunho.motivo; return a; })()),
+        (() => { const a = el("textarea", { id: idM, rows: "3", placeholder: "O que está errado e por quê, em linguagem comum", oninput: mudar("motivo"), onchange: sair }); a.value = rascunho.motivo; return a; })()),
       el("div", { class: "campo" },
         el("label", { for: idV }, "2. Versão correta"),
         (() => { const a = el("textarea", { id: idV, rows: "3", class: "serif", placeholder: "O trecho como deve ficar, escrito por inteiro", oninput: mudar("versao"), onchange: sair }); a.value = rascunho.versao; return a; })()),
-      el("div", { class: "efeito" }, el("strong", null, "O que o agente vai fazer:"), "\n", el("span", { class: "efeito-texto" }, efeito(rascunho.motivo.trim(), rascunho.versao.trim())))) : null,
+      el("div", { class: "efeito" }, el("strong", null, "O que o agente vai fazer:"), "\n", el("span", { class: "efeito-texto" }, efeito(rascunho.motivo.trim(), rascunho.versao.trim()))),
+      el("div", { class: "salvar" },
+        el("button", { type: "button", disabled: !podeSalvar, onmousedown: (ev) => ev.preventDefault(), onclick: gravar }, "Salvar correção"),
+        el("span", { class: "estado-salvo" + (estado.sujos[k] ? " sujo" : "") }, avisoSalvo())),
+      el("div", { class: "situacao" }, "Salva ao clicar em Salvar correção ou ao sair do campo.")) : null,
     msg ? el("div", { class: "situacao" + (msg.erro ? " erro" : "") }, msg.texto) : null);
 }
 
@@ -466,6 +496,10 @@ async function acompanhar() {
 }
 
 document.getElementById("aplicar").addEventListener("click", aoAplicar);
+// Fechar ou recarregar com alteração não salva: o navegador avisa antes.
+window.addEventListener("beforeunload", (ev) => {
+  if (Object.values(estado.sujos).some(Boolean)) { ev.preventDefault(); ev.returnValue = ""; }
+});
 carregarTudo().then(async () => {
   const a = await pegar("/api/andamento");
   if (a.rodando) { document.getElementById("aplicar").disabled = true; acompanhar(); }

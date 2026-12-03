@@ -267,3 +267,31 @@ def test_estimar_antes_de_aplicar(amb: Ambiente, pagina: Pagina) -> None:
     finally:
         nova.fechar()
     assert len(revisao_trechos.ler_correcoes(amb.arquivos)) == 1
+
+
+# Correções depois da primeira abertura (responsável, 2026-12-03) ----------
+
+
+def test_pagina_tem_salvar_correcao_e_aviso_de_saida(pagina: Pagina) -> None:
+    html = pagina.get("/")
+    # 1 e 2: botão depois do aviso do agente, ativo só com texto; avisos de salvo e não salvo.
+    assert html.index("O que o agente vai fazer:") < html.index("Salvar correção")
+    assert "disabled: !podeSalvar" in html
+    assert "Correção salva às " in html and "Alterações não salvas" in html
+    # 3: salvar ao sair do campo continua, com o texto novo no pé do cartão.
+    assert "Salva ao clicar em Salvar correção ou ao sair do campo." in html
+    assert "a reprovação é salva ao sair do campo" not in html
+    assert "onchange: sair" in html
+    # 4: o navegador avisa antes de fechar ou recarregar com alteração não salva.
+    assert 'addEventListener("beforeunload"' in html
+    # 5: aprovar continua salvando na hora, com o aviso no cartão.
+    assert "Aprovado: vira modelo deste trecho" in html
+
+
+def test_campo_do_motivo_quebra_linha_sem_rolagem_lateral(pagina: Pagina) -> None:
+    html = pagina.get("/")
+    regra = html.split(".campo textarea {", 1)[1].split("}", 1)[0]
+    assert "overflow-x: hidden" in regra and "overflow-wrap: anywhere" in regra
+    assert "white-space: pre-wrap" in regra
+    # Os dois campos com a mesma altura inicial: o texto de exemplo cabe sem rolagem.
+    assert 'rows: "3", placeholder: "O que está errado' in html
