@@ -80,31 +80,14 @@ Antes do 036, como pedido, as duas decisões do responsável sobre as pendência
   - "No Mac", passo 2: o servidor foi encerrado com o sinal de `Ctrl+C` e respondeu `revisar: encerrado.`. Nenhuma revisão foi aplicada e a API não foi chamada: `saida/correcoes/` continua sem existir.
 - Lista de arquivos para `git add` e texto do commit:
 
-```
-fabrica/interface/__init__.py
-fabrica/interface/servidor.py
-fabrica/interface/revisao.html
-fabrica/atualizacao.py
-fabrica/revisao_trechos.py
-fabrica/base.py
-fabrica/elementos.py
-fabrica/__main__.py
-fabrica/comum/formatos.py
-config/config.toml
-instrucoes/atualizar_trecho.md
-instrucoes/classificar_correcao.md
-testes/test_interface.py
-testes/test_atualizacao.py
-testes/test_base.py
-testes/test_revisao_trechos.py
-docs/briefs/brief_036_interface_de_revisao_e_correcao_em_dois_campos_2026-12-03.md
-docs/docs/doc_036_interface_de_revisao_e_correcao_em_dois_campos_2026-12-03.md
-docs/ARQUITETURA.md
-ESTADO_ATUAL_pet_sint.md
-CONTEXT_pet_sint.md
-LEIA-ME.md
+  Primeira entrega: commits `8cfdee7` (código) e `adcf19d` (documentos), com os 22 arquivos do brief. O manifesto abaixo é o da segunda entrega, a das correções depois da primeira abertura.
 
-Brief 036: página de revisão, correção em dois campos e atualização por trecho
+```
+fabrica/interface/revisao.html
+testes/test_interface.py
+docs/docs/doc_036_interface_de_revisao_e_correcao_em_dois_campos_2026-12-03.md
+
+Brief 036: botão Salvar correção, aviso de alteração não salva e campo do motivo sem rolagem lateral
 ```
 
 - Pendências e decisões que ficaram abertas:
@@ -137,6 +120,47 @@ Brief 036: página de revisão, correção em dois campos e atualização por tr
   12. **Ao encerrar pelo sinal**, o `uv run` devolveu o código 1, porque o sinal chegou também a ele; o programa tratou o `Ctrl+C` e escreveu `revisar: encerrado.`. Nada muda para o uso.
   13. **A página não foi usada para decidir no Mac**, como pede a seção "No Mac". Aprovar, reprovar e aplicar estão cobertos pelos testes 3 a 7 e 8 a 17.
 - Resumo, Doing, Backlog e Done do `docs/PLAN.md` atualizados: não (desde o brief 030, o estado fica em `ESTADO_ATUAL_pet_sint.md` e `CONTEXT_pet_sint.md`, atualizados).
+
+## Correções depois da primeira abertura (2026-12-03)
+
+Decididas pelo responsável depois de abrir a página. Só mudaram `fabrica/interface/revisao.html` e `testes/test_interface.py`; o servidor e o formulário `_revisao.md` ficaram como estavam.
+
+1. **Botão "Salvar correção"** no quadro de reprovação, depois de "O que o agente vai fazer". Fica ativo só quando há texto num dos dois campos e o texto ainda não foi salvo. Ao clicar, grava no formulário `_revisao.md` pela mesma rota de antes (`POST /api/decisao`).
+2. **Aviso no cartão.** Depois de salvar, aparece "Correção salva às HH:MM". Ao mudar um campo, o aviso passa a "Alterações não salvas" e o botão volta a ficar ativo. Uma reprovação salva antes de a página abrir aparece só como "Correção salva", porque o formulário não guarda o horário.
+3. **O salvamento ao sair do campo continua.** O pé do cartão diz: "Salva ao clicar em Salvar correção ou ao sair do campo." O botão não tira o cursor do campo, para que o clique não salve duas vezes.
+4. **Fechar ou recarregar a página com alteração não salva:** o navegador avisa antes (`beforeunload`).
+5. **Aprovar continua salvando na hora**, com o aviso "Aprovado: vira modelo deste trecho…" no cartão.
+6. **O campo "Motivo do erro" quebra a linha dentro dele**, sem rolagem lateral (`white-space: pre-wrap`, `overflow-wrap: anywhere`, `overflow-x: hidden`). Ele passou a ter 3 linhas, como o da versão correta: com 2, o texto de exemplo não cabia e aparecia a barra de rolagem mesmo com o campo vazio.
+
+Testes escritos antes do código: `test_pagina_tem_salvar_correcao_e_aviso_de_saida` e `test_campo_do_motivo_quebra_linha_sem_rolagem_lateral`. Eles conferem o HTML servido; o gate não roda navegador.
+
+```
+FAILED testes/test_interface.py::test_pagina_tem_salvar_correcao_e_aviso_de_saida
+FAILED testes/test_interface.py::test_campo_do_motivo_quebra_linha_sem_rolagem_lateral
+2 failed, 11 passed in 6.04s
+```
+
+Depois do código:
+
+```
+13 passed in 6.12s
+```
+
+Gate (`scripts/verificar.sh`):
+
+```
+All checks passed!
+172 files already formatted
+Success: no issues found in 40 source files
+======================= 1387 passed in 119.29s (0:01:59) =======================
+```
+
+Conferido no navegador, numa cópia temporária do projeto (servidor na porta 8766), para não gravar nada no formulário de verdade:
+- o quadro abre com o botão apagado;
+- um motivo longo quebra a linha dentro do campo, sem rolagem lateral;
+- o aviso "Alterações não salvas" aparece, e o clique em "Salvar correção" grava `Decisão: reprovo` e o motivo no formulário da cópia, com "Correção salva às 02:27".
+
+O aviso de saída não foi acionado no navegador: abriria uma janela do navegador que trava a automação. O formulário `peticoes_para_aprovar/b01/B01_revisao.md` de verdade não mudou. A página que o responsável deixou aberta no Terminal, na porta 8765, não foi tocada; como o servidor lê o `revisao.html` a cada abertura, basta recarregar a página para ver as correções.
 
 ## Recomendação de execução
 
