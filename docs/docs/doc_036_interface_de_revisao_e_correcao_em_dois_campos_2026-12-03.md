@@ -80,14 +80,19 @@ Antes do 036, como pedido, as duas decisões do responsável sobre as pendência
   - "No Mac", passo 2: o servidor foi encerrado com o sinal de `Ctrl+C` e respondeu `revisar: encerrado.`. Nenhuma revisão foi aplicada e a API não foi chamada: `saida/correcoes/` continua sem existir.
 - Lista de arquivos para `git add` e texto do commit:
 
-  Primeira entrega: commits `8cfdee7` (código) e `adcf19d` (documentos), com os 22 arquivos do brief. O manifesto abaixo é o da segunda entrega, a das correções depois da primeira abertura.
+  Entregas anteriores do 036:
+  - commits `8cfdee7` e `adcf19d`: os 22 arquivos do brief;
+  - commits `655afc4` e `6650f24`: a primeira leva de correções.
+
+  O manifesto abaixo é o da segunda leva de correções.
 
 ```
 fabrica/interface/revisao.html
+fabrica/revisao_trechos.py
 testes/test_interface.py
 docs/docs/doc_036_interface_de_revisao_e_correcao_em_dois_campos_2026-12-03.md
 
-Brief 036: botão Salvar correção, aviso de alteração não salva e campo do motivo sem rolagem lateral
+Brief 036: desfazer decisão só por botão próprio, texto nunca apagado e cópia do formulário antes de gravar
 ```
 
 - Pendências e decisões que ficaram abertas:
@@ -161,6 +166,61 @@ Conferido no navegador, numa cópia temporária do projeto (servidor na porta 87
 - o aviso "Alterações não salvas" aparece, e o clique em "Salvar correção" grava `Decisão: reprovo` e o motivo no formulário da cópia, com "Correção salva às 02:27".
 
 O aviso de saída não foi acionado no navegador: abriria uma janela do navegador que trava a automação. O formulário `peticoes_para_aprovar/b01/B01_revisao.md` de verdade não mudou. A página que o responsável deixou aberta no Terminal, na porta 8765, não foi tocada; como o servidor lê o `revisao.html` a cada abertura, basta recarregar a página para ver as correções.
+
+### Segunda leva (2026-12-03): decisão desfeita sem querer e texto perdido
+
+**O defeito.** Na primeira versão da página, "Reprovar" e "Aprovar" funcionavam como liga e desliga. Um segundo clique num trecho já reprovado desfazia a reprovação, apagava do formulário o motivo e a versão correta e mostrava "Decisão apagada". Foi o que aconteceu com o responsável em B01. O `B01_revisao.md` foi gravado às 02:34 e ficou sem nenhuma decisão.
+
+**Recuperação (item 8): não foi possível.** Lugares procurados:
+- a pasta `peticoes_para_aprovar/b01/`: não há arquivo temporário, porque o temporário de cada gravação é renomeado para o formulário na hora;
+- as cópias locais do Time Machine: `tmutil listlocalsnapshots /` não lista nenhuma;
+- o registro do servidor: ele não guarda o corpo dos pedidos (`log_message` vazio);
+- o armazenamento do navegador: a página não usava nenhum, e ao desfazer apagou o texto da própria memória e fechou o quadro.
+
+Restaria procurar na memória do processo do servidor aberto. É invasivo e não dá garantia, e não foi feito. O texto precisa ser escrito de novo.
+
+**O que mudou** (decisões do responsável, itens 1 a 7):
+1. Clicar de novo em "Reprovar" não desfaz nada: o quadro continua aberto, com o texto.
+2. Para desfazer, há um botão próprio, "Desfazer reprovação" ou "Desfazer aprovação". Ele pede confirmação na própria página, sem a janela do navegador: "O trecho volta a 'a revisar'. O motivo e a versão correta continuam no formulário."
+3. Ao desfazer, o motivo e a versão correta ficam no formulário e nos campos.
+4. "Decisão apagada" deu lugar a "Reprovação desfeita…" e "Aprovação desfeita.".
+5. "Aprovar" segue a mesma regra: um segundo clique não faz nada.
+6. Trocar de decisão nunca apaga o texto. A página sempre envia o texto escrito, e `salvar_decisao` mantém o motivo e a versão do formulário quando o pedido chega sem eles. Uma aprovação pode, portanto, ter motivo no formulário; o `aplicar` a trata como aprovação e não usa o motivo.
+7. Antes de cada gravação no formulário, a versão anterior vai para `peticoes_para_aprovar/<rodada>/.historico/<id>_revisao_<AAAA-MM-DD_HH-MM-SS-microssegundos>.md`, na hora local. Isso vale para as gravações feitas pela página e para a regravação do formulário no `aplicar`, quando a petição ganha uma versão nova. Nome repetido ganha um número no fim. O programa nunca apaga nem sobrescreve essas cópias.
+
+Além do pedido: o botão "Desfazer" fica à esquerda de "Aprovar" e "Reprovar". Na conferência no navegador, com ele à direita, os dois botões principais andavam para a esquerda depois de salvar, e o próximo clique no lugar de "Reprovar" caía em "Desfazer". Ele só pedia confirmação e nada se perdia, mas agora "Aprovar" e "Reprovar" não mudam de lugar.
+
+Testes escritos antes do código:
+- `test_trocar_ou_desfazer_decisao_nunca_apaga_o_texto`;
+- `test_copia_do_formulario_antes_de_cada_gravacao`;
+- `test_pagina_desfazer_so_pelo_botao_proprio`;
+- em `test_decisao_salva_no_formulario`, a asserção antiga, que exigia o texto apagado ao aprovar, passou a exigir o texto mantido.
+
+```
+FAILED testes/test_interface.py::test_decisao_salva_no_formulario - Assertion...
+FAILED testes/test_interface.py::test_trocar_ou_desfazer_decisao_nunca_apaga_o_texto
+FAILED testes/test_interface.py::test_copia_do_formulario_antes_de_cada_gravacao
+FAILED testes/test_interface.py::test_pagina_desfazer_so_pelo_botao_proprio
+4 failed, 12 passed in 6.84s
+```
+
+Depois do código: `16 passed`. Gate:
+
+```
+All checks passed!
+172 files already formatted
+Success: no issues found in 40 source files
+======================= 1390 passed in 147.65s (0:02:27) =======================
+```
+
+No navegador, numa cópia temporária do projeto (porta 8766), o motivo continuou escrito em cada passo desta sequência:
+1. reprovar com motivo e "Salvar correção";
+2. clicar de novo em "Reprovar";
+3. "Aprovar";
+4. "Desfazer aprovação", com a confirmação;
+5. "Reprovar" de novo.
+
+Ficaram quatro cópias em `.historico/`, uma por estado anterior. O formulário de verdade não foi tocado e não tem `.historico/` ainda.
 
 ## Recomendação de execução
 
