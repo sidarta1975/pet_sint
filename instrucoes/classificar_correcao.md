@@ -5,7 +5,7 @@ Um advogado revisor reprovou um trecho de uma petição-modelo e escreveu o moti
 Escolha um tipo:
 - regra_do_programa: o erro pode ser achado com certeza por um padrão de texto (palavra, expressão ou fórmula proibida) ou evitado por uma fórmula obrigatória. Prefira este tipo sempre que der.
 - orientacao_ao_redator: o erro é de conteúdo e se evita dizendo ao redator como escrever.
-- pergunta_ao_conferente: o erro exige raciocínio jurídico para ser achado; escreva uma pergunta de sim ou não para o conferente.
+- pergunta_ao_conferente: o erro exige raciocínio jurídico para ser achado; escreva uma pergunta de sim ou não para o conferente, feita de modo que "sim" quer dizer que a petição está certa (passa) e "não", que tem o erro (nao_passa).
 
 Escolha o alcance: elemento (só este elemento do catálogo), tipo_de_peca (todo este tipo de peça) ou todas (todas as petições).
 
