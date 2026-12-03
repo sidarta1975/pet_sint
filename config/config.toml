@@ -66,6 +66,10 @@ teto_saida_tokens = 32000   # brief 032: raciocínio alto e peça inteira
 modelo = "opus"   # brief 032, decisão 3
 esforco = "high"   # brief 032: a base serve de modelo para tudo
 teto_saida_tokens = 16000   # brief 032
+[tarefas.classificar_correcao]
+modelo = "opus"   # brief 035, seção 4
+esforco = "medium"   # brief 035, seção 4
+teto_saida_tokens = 8000   # brief 035, seção 4
 
 [api]
 modo_chamada = "uma_a_uma"               # ARQUITETURA §2.1

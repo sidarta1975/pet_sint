@@ -193,6 +193,7 @@ Tarefa = Literal[
     "conferente_local",
     "base_redacao",  # brief 032
     "base_conferencia",  # brief 032
+    "classificar_correcao",  # brief 035
 ]
 
 ROTULO_POR_NOME: dict[str, str] = {
@@ -1325,6 +1326,8 @@ ItemConferenciaBase = Literal[
     "descricao_de_uso",
     "elementos",  # brief 033
 ]
+# Brief 035: a pergunta ao conferente criada por uma correção do revisor é um item a mais.
+ItemCorrecaoBase = Annotated[str, Field(pattern=r"^correcao_K\d{4}$")]
 CausaDescarteBase = Literal["formato", "recusa", "conteúdo"]
 
 
@@ -1371,7 +1374,7 @@ class RespostaBase(Modelo):
 
 
 class ItemBase(Modelo):
-    item: ItemConferenciaBase
+    item: ItemConferenciaBase | ItemCorrecaoBase
     resposta: RespostaItem
     trecho: str
 
@@ -1431,7 +1434,13 @@ class DesfechoBase(Modelo):
 CodigoElemento = Annotated[str, Field(pattern=r"^[CDEGHIJK]\d{2}$")]
 PesoElemento = Literal["ALTO", "MEDIO", "BAIXO"]
 EventoBanco = Literal[
-    "criado", "usado", "adaptado", "recusado", "erro_apontado", "reprovado_pelo_responsavel"
+    "criado",
+    "usado",
+    "adaptado",
+    "recusado",
+    "erro_apontado",
+    "reprovado_pelo_responsavel",
+    "aprovado_pelo_responsavel",  # brief 035
 ]
 
 
@@ -1516,6 +1525,59 @@ class OferecidosBase(Modelo):
 
 
 # ---------------------------------------------------------------------------
+# Revisão por trechos e correções do revisor (brief 035), só dos comandos `base` e `revisao`
+# ---------------------------------------------------------------------------
+
+TipoCorrecao = Literal["regra_do_programa", "orientacao_ao_redator", "pergunta_ao_conferente"]
+AlcanceCorrecao = Literal["elemento", "tipo_de_peca", "todas"]
+
+
+class CorrecaoClassificada(Modelo):
+    """A resposta da tarefa `classificar_correcao`."""
+
+    tipo: TipoCorrecao
+    alcance: AlcanceCorrecao
+    texto: str
+    padrao_proibido: str  # expressão regular, ou vazio
+    formula_obrigatoria: str  # texto exato, ou vazio
+    justificativa: str
+
+
+class Correcao(Modelo):
+    """Uma linha de `saida/correcoes/correcoes.jsonl`, só acrescentado."""
+
+    id: Annotated[str, Field(pattern=r"^K\d{4}$")]
+    data: datetime.date
+    rodada: str
+    # O trecho de origem: o exemplo do banco, a petição e o elemento dele.
+    trecho: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    tipo_peca: NomeCurto
+    codigo: str  # código do catálogo ou "sem_codigo"
+    motivo: str  # o do responsável, como escrito
+    classificada: CorrecaoClassificada
+    rebaixada: str  # vazio, ou por que virou orientação ao redator
+
+
+class PeticaoARefazer(Modelo):
+    """Uma linha de `saida/correcoes/a_refazer.jsonl`: petição aprovada com o erro."""
+
+    rodada: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    correcoes: list[str]
+    quando: datetime.datetime
+
+
+class PeticaoRefeita(Modelo):
+    """Uma linha de `saida/correcoes/refeitas.jsonl`: a nova foi aprovada e baixa a lista."""
+
+    rodada_origem: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")]
+    rodada_nova: str
+    quando: datetime.datetime
+
+
+# ---------------------------------------------------------------------------
 # Esquema das respostas estruturadas
 # ---------------------------------------------------------------------------
 
@@ -1531,6 +1593,7 @@ MODELOS_RESPOSTA: dict[str, type[Modelo]] = {
     "RespostaVerificacao": RespostaVerificacao,
     "RespostaBase": RespostaBase,  # brief 032
     "RespostaConferenciaBase": RespostaConferenciaBase,  # brief 032
+    "CorrecaoClassificada": CorrecaoClassificada,  # brief 035
 }
 
 
@@ -1604,6 +1667,7 @@ class ConfigTarefas(Modelo):
     verificacao_copia: ConfigTarefa
     base_redacao: ConfigTarefa  # brief 032
     base_conferencia: ConfigTarefa  # brief 032
+    classificar_correcao: ConfigTarefa  # brief 035
 
 
 class ConfigApi(Modelo):

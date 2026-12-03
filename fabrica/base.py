@@ -31,7 +31,7 @@ from pathlib import PurePosixPath
 
 from pydantic import BaseModel, ValidationError
 
-from fabrica import elementos, estruturas
+from fabrica import elementos, estruturas, revisao_trechos
 from fabrica.comum.api_claude import RESPOSTAS, ApiClaude
 from fabrica.comum.arquivos import Arquivos
 from fabrica.comum.formatos import (
@@ -41,6 +41,7 @@ from fabrica.comum.formatos import (
     CasosBase,
     CatalogoElementos,
     CatalogoTipos,
+    Correcao,
     DesfechoBase,
     Divergencia,
     EventoBanco,
@@ -71,6 +72,7 @@ __all__ = [
     "Execucao",
     "campos_fora",
     "itens_da_conferencia",
+    "refazer",
     "reprovar",
     "rodar",
 ]
@@ -142,6 +144,7 @@ class Execucao:
     desfechos: dict[str, DesfechoBase] = field(default_factory=dict)
     parada: str | None = None  # "pausa" ou "corte": o comando para e retoma depois
     relatorio: str | None = None
+    pasta_de_aprovacao: str | None = None  # brief 035
 
 
 @dataclass(frozen=True)
@@ -156,6 +159,7 @@ class _Contexto:
     catalogo_elementos: CatalogoElementos
     mapa: MapaTipos
     banco: elementos.Banco
+    correcoes: list[Correcao]  # brief 035: as do revisor, lidas no começo do comando
 
     def mapa_do_tipo(self, tipo: str) -> MapaTipo:
         return elementos.mapa_do_tipo(self.mapa, tipo)
@@ -226,6 +230,7 @@ def _programa(
             ctx.catalogo_elementos,
         )
     ]
+    marcada = peticao
     peticao = elementos.sem_marcadores(peticao)
     divergencias += campos_fora(peticao)
     conferidas = citacoes.conferir(peticao, ctx.tabela)
@@ -234,6 +239,13 @@ def _programa(
     termos = regras.termos_inequivocos(peticao, ctx.termos)
     if termos.resposta == "nao_passa":
         divergencias += termos.divergencias
+    # Brief 035: as regras do programa criadas pelas correções do revisor.
+    divergencias += [
+        Divergencia(regra=f"correção {c.id}", extraido=achado, ficha=c.classificada.texto)
+        for c, achado in revisao_trechos.violacoes(
+            marcada, caso.tipo, ctx.mapa_do_tipo(caso.tipo), ctx.correcoes
+        )
+    ]
     return ResultadoProgramaBase(divergencias=divergencias, perguntas=list(conferidas.perguntas))
 
 
@@ -245,6 +257,17 @@ def _programa(
 def itens_da_conferencia(caso: CasoBase) -> list[ItemConferenciaBase]:
     """Os itens que se aplicam: `pecas_anteriores` só com peça anterior."""
     return [i for i in ITENS if i != "pecas_anteriores" or caso.peca_anterior is not None]
+
+
+def _perguntas_do_revisor(caso: CasoBase, ctx: _Contexto) -> list[tuple[str, str]]:
+    """Brief 035: (item `correcao_<id>`, pergunta) das perguntas ao conferente do alcance."""
+    return revisao_trechos.perguntas_do_alcance(
+        ctx.correcoes, caso.tipo, ctx.mapa_do_tipo(caso.tipo)
+    )
+
+
+def _itens(caso: CasoBase, ctx: _Contexto) -> list[str]:
+    return [*itens_da_conferencia(caso), *(i for i, _ in _perguntas_do_revisor(caso, ctx))]
 
 
 def _estrutura_markdown(caso: CasoBase, ctx: _Contexto) -> str:
@@ -314,9 +337,13 @@ def _ficha(caso: CasoBase) -> str:
     return caso.model_dump_json(indent=2)
 
 
-def _estrutura_conferencia(caso: CasoBase, perguntas: Sequence[str]) -> str:
+def _estrutura_conferencia(caso: CasoBase, perguntas: Sequence[str], ctx: _Contexto) -> str:
     linhas = ["# Itens", ""]
     linhas += [f"- {i}" for i in itens_da_conferencia(caso)]
+    do_revisor = _perguntas_do_revisor(caso, ctx)
+    if do_revisor:
+        linhas += ["", "# Perguntas do revisor (cada uma é um item)", ""]
+        linhas += [f"- {item}: {pergunta}" for item, pergunta in do_revisor]
     linhas += ["", "# Perguntas de citação", ""]
     linhas += [f"- {p}" for p in perguntas] or ["(nenhuma)"]
     return "\n".join(linhas) + "\n"
@@ -364,9 +391,9 @@ def _pedir[M: BaseModel](
 # ---------------------------------------------------------------------------
 
 
-def _completa(caso: CasoBase, perguntas: int) -> Callable[[RespostaConferenciaBase], bool]:
+def _completa(itens: Sequence[str], perguntas: int) -> Callable[[RespostaConferenciaBase], bool]:
     """Exatamente os itens pedidos e uma resposta por pergunta de citação."""
-    pedidos = sorted(itens_da_conferencia(caso))
+    pedidos = sorted(itens)
 
     def completa(resposta: RespostaConferenciaBase) -> bool:
         itens = sorted(i.item for i in resposta.itens)
@@ -390,15 +417,22 @@ def _motivo(programa: ResultadoProgramaBase, conferida: RespostaConferenciaBase)
     return "\n".join(linhas) + "\n"
 
 
-def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
+def _caso(caso: CasoBase, ctx: _Contexto, motivo: str | None = None) -> DesfechoBase:
+    """`motivo`: brief 035, as correções violadas, no primeiro pedido da petição refeita."""
     arquivos = ctx.servicos.arquivos
     peca = f"{ctx.rodada}_{caso.id}"
     instrucao = arquivos.ler_texto(INSTRUCAO_REDACAO)
     fichas = _fichas(caso, ctx)
     estrutura = _estrutura_markdown(caso, ctx) + "\n" + _lista_de_campos(ctx.campos) + "\n" + fichas
+    orientacoes = revisao_trechos.orientacoes_em_markdown(
+        revisao_trechos.do_alcance(
+            ctx.correcoes, caso.tipo, ctx.mapa_do_tipo(caso.tipo), "orientacao_ao_redator"
+        )
+    )
+    if orientacoes:
+        estrutura += "\n" + orientacoes
     trecho = _trecho(caso, ctx)
     ficha = _ficha(caso)
-    motivo: str | None = None
     for versao in range(1, VERSOES + 1):
         oferecidos = _oferecidos(caso, versao, ctx)
         partes = {
@@ -431,7 +465,7 @@ def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
             TAREFA_CONFERENCIA,
             {
                 "instrucoes": arquivos.ler_texto(INSTRUCAO_CONFERENCIA),
-                "estrutura": _estrutura_conferencia(caso, programa.perguntas) + "\n" + fichas,
+                "estrutura": _estrutura_conferencia(caso, programa.perguntas, ctx) + "\n" + fichas,
                 "trecho": trecho,
                 "ficha": ficha,
                 "conteudo": redigida.model_dump_json(indent=2),
@@ -439,7 +473,10 @@ def _caso(caso: CasoBase, ctx: _Contexto) -> DesfechoBase:
             RespostaConferenciaBase,
         )
         conferida = _pedir(
-            ctx, pedido, RespostaConferenciaBase, _completa(caso, len(programa.perguntas))
+            ctx,
+            pedido,
+            RespostaConferenciaBase,
+            _completa(_itens(caso, ctx), len(programa.perguntas)),
         )
         if isinstance(conferida, _Descarte):
             return _descarte(caso, versao, conferida)
@@ -813,24 +850,11 @@ def reprovar(rodada: str, caso_id: str, motivo: str, servicos: Servicos) -> Repr
 # ---------------------------------------------------------------------------
 
 
-def rodar(
-    rodada: str,
-    escolhidos: Sequence[str] | None,
-    servicos: Servicos,
-    avisar: Callable[[str], None] = lambda linha: None,
-) -> Execucao:
-    if not RODADA.match(rodada):
-        raise ErroBase(f"rodada {rodada!r}: começa com b e tem dois dígitos (b01, b02...)")
-    arquivos = servicos.arquivos
-    casos = ler_casos(arquivos)
-    ids = [c.id for c in casos]
-    if escolhidos is not None:
-        desconhecidos = [i for i in escolhidos if i not in ids]
-        if desconhecidos or not escolhidos:
-            raise ErroBase(f"caso desconhecido: {', '.join(desconhecidos) or '(nenhum)'}")
+def _contexto(rodada: str, servicos: Servicos) -> _Contexto:
     if servicos.api_claude is None:
         raise ErroBase("sem a chave da API (variável ANTHROPIC_API_KEY)")
-    ctx = _Contexto(
+    arquivos = servicos.arquivos
+    return _Contexto(
         rodada=rodada,
         servicos=servicos,
         api=servicos.api_claude,
@@ -841,17 +865,26 @@ def rodar(
         catalogo_elementos=elementos.ler_catalogo_gravado(arquivos),
         mapa=elementos.ler_mapa(arquivos),
         banco=elementos.Banco(arquivos),
+        correcoes=revisao_trechos.ler_correcoes(arquivos),
     )
+
+
+def _rodar_casos(
+    ctx: _Contexto,
+    casos: Sequence[CasoBase],
+    motivos: dict[str, str],
+    avisar: Callable[[str], None],
+    no_relatorio: Sequence[CasoBase],
+) -> Execucao:
+    arquivos = ctx.servicos.arquivos
     execucao = Execucao()
     for caso in casos:
-        if escolhidos is not None and caso.id not in escolhidos:
-            continue
         caminho = f"{ctx.pasta}/{caso.id}_desfecho.json"
         if arquivos.existe(caminho):
             execucao.desfechos[caso.id] = arquivos.ler_json(caminho, DesfechoBase)
             continue
         try:
-            desfecho = _caso(caso, ctx)
+            desfecho = _caso(caso, ctx, motivos.get(caso.id))
         except _Parada as parada:
             execucao.parada = parada.situacao
             avisar(f"{caso.id}: parado ({parada.situacao}); rode o comando de novo para retomar")
@@ -859,5 +892,60 @@ def rodar(
         arquivos.gravar_json(caminho, desfecho)
         execucao.desfechos[caso.id] = desfecho
         avisar(_linha(caso, desfecho)[2:])
-    execucao.relatorio = _relatorio(ctx, casos)
+    execucao.relatorio = _relatorio(ctx, no_relatorio)
+    # Brief 035: as aprovadas vão para a pasta de aprovação, com o formulário.
+    if any(d.situacao == "aprovada" for d in execucao.desfechos.values()):
+        execucao.pasta_de_aprovacao = str(revisao_trechos.preparar(ctx.rodada, ctx.servicos).pasta)
+    return execucao
+
+
+def rodar(
+    rodada: str,
+    escolhidos: Sequence[str] | None,
+    servicos: Servicos,
+    avisar: Callable[[str], None] = lambda linha: None,
+) -> Execucao:
+    if not RODADA.match(rodada):
+        raise ErroBase(f"rodada {rodada!r}: começa com b e tem dois dígitos (b01, b02...)")
+    todos = ler_casos(servicos.arquivos)
+    ids = [c.id for c in todos]
+    if escolhidos is not None:
+        desconhecidos = [i for i in escolhidos if i not in ids]
+        if desconhecidos or not escolhidos:
+            raise ErroBase(f"caso desconhecido: {', '.join(desconhecidos) or '(nenhum)'}")
+    casos = [c for c in todos if escolhidos is None or c.id in escolhidos]
+    return _rodar_casos(_contexto(rodada, servicos), casos, {}, avisar, todos)
+
+
+def refazer(
+    rodada: str, servicos: Servicos, avisar: Callable[[str], None] = lambda linha: None
+) -> Execucao:
+    """Refaz, numa rodada nova, as petições da lista "a refazer" (brief 035, seção 6).
+
+    Cada uma recebe no `motivo` do primeiro pedido as correções que violou. A lista só
+    baixa quando a nova for aprovada.
+    """
+    if not RODADA.match(rodada):
+        raise ErroBase(f"rodada {rodada!r}: começa com b e tem dois dígitos (b01, b02...)")
+    arquivos = servicos.arquivos
+    abertas = revisao_trechos.a_refazer_abertas(arquivos)
+    origens = sorted({r for r, _ in abertas})
+    if rodada in origens:
+        raise ErroBase(f"a rodada {rodada} tem petição a refazer; use uma rodada nova")
+    violadas: dict[str, list[str]] = {}
+    for (_, caso_id), ids in sorted(abertas.items()):
+        lista = violadas.setdefault(caso_id, [])
+        lista += [i for i in ids if i not in lista]
+    casos = [c for c in ler_casos(arquivos) if c.id in violadas]
+    if not casos:
+        return Execucao()
+    ctx = _contexto(rodada, servicos)
+    motivos = {
+        c.id: revisao_trechos.motivo_de_refazer(violadas[c.id], ctx.correcoes) for c in casos
+    }
+    execucao = _rodar_casos(ctx, casos, motivos, avisar, casos)
+    for (origem, caso_id), _ in sorted(abertas.items()):
+        desfecho = execucao.desfechos.get(caso_id)
+        if desfecho is not None and desfecho.situacao == "aprovada":
+            revisao_trechos.registrar_refeita(arquivos, origem, caso_id, rodada, servicos.relogio())
     return execucao

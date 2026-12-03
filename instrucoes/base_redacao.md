@@ -21,6 +21,7 @@ Elementos do catálogo:
    - Adaptar: reescreva o que o caso exige e marque da mesma forma, com o id do exemplo de origem.
    - Recusar: não use, e ponha o id e o motivo em recusas. Recuse o exemplo que não serve ao caso, que tem erro jurídico ou que deixaria a peça genérica.
    Use ou adapte só o que melhora a peça. Os fatos de exemplo vêm sempre do caso recebido, nunca do exemplo.
+11. Use o modelo aprovado pelo responsável como base do trecho, adaptando só o que o caso exige; recuse-o só se ele não servir ao caso, com o motivo.
 
 Responda no formato pedido:
 - peticao: a petição inteira, em Markdown, com os marcadores;

@@ -141,6 +141,16 @@ def resposta_conferencia(
 
 Resposta = Callable[[dict[str, Any]], Any]
 
+# Brief 035: a classificação de correção que o cliente falso dá sem fila.
+CLASSIFICACAO_PADRAO: dict[str, str] = {
+    "tipo": "orientacao_ao_redator",
+    "alcance": "elemento",
+    "texto": "Descreva os fatos com a data e o valor.",
+    "padrao_proibido": "",
+    "formula_obrigatoria": "",
+    "justificativa": "erro de conteúdo",
+}
+
 
 def texto(dados: dict[str, Any], parada: str = "end_turn") -> Resposta:
     return lambda argumentos: mensagem(json.dumps(dados, ensure_ascii=False), parada=parada)
@@ -173,6 +183,7 @@ class ApiDeTeste(ComFluxo):
     def __init__(self) -> None:
         self.redacoes: list[Resposta] = []
         self.conferencias: list[Resposta] = []
+        self.classificacoes: list[Resposta] = []  # brief 035
         self.enviados: list[dict[str, Any]] = []
         self.messages = self
 
@@ -181,6 +192,8 @@ class ApiDeTeste(ComFluxo):
         propriedades = argumentos["output_config"]["format"]["schema"]["properties"]
         if "peticao" in propriedades:
             fila, padrao = self.redacoes, redacao_do_tipo()
+        elif "padrao_proibido" in propriedades:
+            fila, padrao = self.classificacoes, texto(CLASSIFICACAO_PADRAO)
         else:
             fila, padrao = self.conferencias, conferencia()
         responder = fila.pop(0) if fila else padrao

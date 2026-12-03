@@ -42,6 +42,7 @@ __all__ = [
     "banco_em_markdown",
     "codigos_dos_blocos",
     "conferir_marcadores",
+    "ficha_do_elemento",
     "fichas_em_markdown",
     "importar",
     "ler_catalogo",
@@ -60,6 +61,8 @@ SEM_CODIGO = "sem_codigo"
 VERSAO: Literal["7"] = "7"
 OFERECIDOS_POR_CODIGO = 2  # brief 033: no máximo 2 por código
 ERROS_PARA_SAIR = 2  # decisão 10: com dois erros apontados, deixa de ser oferecido
+MODELO_APROVADO = "modelo aprovado pelo responsável"  # brief 035
+_ID_CORRECAO = re.compile(r"^K\d{4}$")
 
 # Conferência da importação (brief 033, seção "Importação").
 TOTAL = 213
@@ -223,6 +226,14 @@ def _ficha_markdown(e: ElementoCatalogo) -> list[str]:
     ]
 
 
+def ficha_do_elemento(codigo: str, catalogo: CatalogoElementos) -> str:
+    """A ficha de um código, para o pedido de classificação de correção (brief 035)."""
+    elemento = next((e for e in catalogo.elementos if e.codigo == codigo), None)
+    if elemento is None:
+        return "Trecho sem elemento do catálogo.\n"
+    return "\n".join(_ficha_markdown(elemento))
+
+
 def fichas_em_markdown(mapa_tipo: MapaTipo, catalogo: CatalogoElementos) -> str:
     """As fichas do tipo, para o pedido de redação e o de conferência."""
     por_codigo = {e.codigo: e for e in catalogo.elementos}
@@ -371,6 +382,15 @@ class Historico:
     recusas: int
     erros_apontados: int
     reprovado: bool
+    aprovado: bool = False  # brief 035: trecho aprovado pelo responsável
+    violou_correcao: bool = False  # brief 035: erro achado pela regra de uma correção
+
+    @property
+    def oferecido(self) -> bool:
+        """Reprovado ou com erro de correção, sai; aprovado não conta o limite de erros."""
+        if self.reprovado or self.violou_correcao:
+            return False
+        return self.aprovado or self.erros_apontados < ERROS_PARA_SAIR
 
 
 def _chave(evento: EventoExemplo) -> tuple[object, ...]:
@@ -420,15 +440,20 @@ class Banco:
 
     def historicos(self) -> dict[str, Historico]:
         contagem: dict[str, dict[str, int]] = {}
+        violados: set[str] = set()
         for e in self.eventos():
             por_evento = contagem.setdefault(e.exemplo, {})
             por_evento[e.evento] = por_evento.get(e.evento, 0) + 1
+            if e.evento == "erro_apontado" and _ID_CORRECAO.match(e.item or ""):
+                violados.add(e.exemplo)
         return {
             exemplo: Historico(
                 usos_aceitos=c.get("usado", 0) + c.get("adaptado", 0),
                 recusas=c.get("recusado", 0),
                 erros_apontados=c.get("erro_apontado", 0),
                 reprovado=c.get("reprovado_pelo_responsavel", 0) > 0,
+                aprovado=c.get("aprovado_pelo_responsavel", 0) > 0,
+                violou_correcao=exemplo in violados,
             )
             for exemplo, c in contagem.items()
         }
@@ -439,7 +464,10 @@ class Banco:
     def escolher(
         self, tipo: str, materia: str, mapa_tipo: MapaTipo
     ) -> dict[str, list[ExemploElemento]]:
-        """Até 2 exemplos por código da união dos blocos do tipo (sem `sem_codigo`)."""
+        """Até 2 exemplos por código da união dos blocos do tipo (sem `sem_codigo`).
+
+        Brief 035: o aprovado pelo responsável vem antes de todos os outros.
+        """
         historicos = self.historicos()
         vazio = Historico(0, 0, 0, False)
         exemplos = self.exemplos()
@@ -448,13 +476,11 @@ class Banco:
             candidatos = [
                 e
                 for e in exemplos
-                if e.tipo == tipo
-                and e.codigo == codigo
-                and historicos.get(e.id, vazio).erros_apontados < ERROS_PARA_SAIR
-                and not historicos.get(e.id, vazio).reprovado
+                if e.tipo == tipo and e.codigo == codigo and historicos.get(e.id, vazio).oferecido
             ]
             candidatos.sort(
                 key=lambda e: (
+                    not historicos.get(e.id, vazio).aprovado,
                     e.materia != materia,
                     -historicos.get(e.id, vazio).usos_aceitos,
                     historicos.get(e.id, vazio).erros_apontados,
@@ -484,7 +510,7 @@ def banco_em_markdown(
         for e in lista:
             h = historicos.get(e.id, vazio)
             linhas += [
-                f"#### {e.id}",
+                f"#### {e.id}" + (f" — {MODELO_APROVADO}" if h.aprovado else ""),
                 "",
                 f"matéria: {e.materia}; tese: {e.tese}; usos aceitos: {h.usos_aceitos}; "
                 f"erros apontados: {h.erros_apontados}",
