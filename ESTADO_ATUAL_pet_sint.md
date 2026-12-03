@@ -2,7 +2,7 @@
 
 **Nome do arquivo:** `ESTADO_ATUAL_pet_sint.md`.
 
-**Versão:** 3 · **Data:** 2026-12-02 · **Medido em:** 2026-12-02
+**Versão:** 4 · **Data:** 2026-12-03 · **Medido em:** 2026-12-02
 
 Situação de hoje. Cada versão nova substitui esta; as anteriores ficam no histórico do git. Todo número vem com a data da medição. Substitui, desde o brief 030, as seções vivas de `docs/PLAN.md`, que fica no lugar só porque testes e briefs antigos o citam. O histórico dos briefs está em `CONTEXT_pet_sint.md`.
 
@@ -14,15 +14,16 @@ A fábrica (`python -m fabrica`) gera petições fictícias do direito brasileir
 
 | Peça | Onde está | Estado | Medição |
 |---|---|---|---|
-| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Ensaio `e01` rodado em 2026-11-28: 42 chamadas, US$ 0,67; as três peças descartadas na terceira versão, sobretudo pelas regras de comparação de forma (`saida/conferencias/e01_*_v3.json`, no Mac) | 36 arquivos de código no mypy (2026-12-02) |
-| Base de petições-modelo: comando `base`, fora da esteira | `fabrica/base.py`, `dados/base/`, `instrucoes/base_*.md` | Construído no brief 032; catálogo de elementos e banco de exemplos no brief 033; espera o responsável rodar | 20 casos (2026-12-01) |
+| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Ensaio `e01` rodado em 2026-11-28: 42 chamadas, US$ 0,67; as três peças descartadas na terceira versão, sobretudo pelas regras de comparação de forma (`saida/conferencias/e01_*_v3.json`, no Mac) | 37 arquivos de código no mypy (2026-12-02, brief 035) |
+| Base de petições-modelo: comando `base`, fora da esteira | `fabrica/base.py`, `dados/base/`, `instrucoes/base_*.md` | Construído no brief 032; catálogo de elementos e banco de exemplos no brief 033; `--refazer` e pasta de aprovação no brief 035; rodada `b01` com B01, B03 e B11 aprovadas na versão 1, no Mac | 20 casos (2026-12-01); 3 aprovadas (2026-12-02) |
+| Revisão por trechos e correções do revisor: comando `revisao` | `fabrica/revisao_trechos.py`; `peticoes_para_aprovar/` e `saida/correcoes/` (fora do git) | Construído no brief 035; `peticoes_para_aprovar/b01/` preparada no Mac; espera a revisão do responsável | 3 petições, 56 trechos nos formulários (2026-12-02) |
 | Catálogo de elementos, versão 7 | `docs/referencias/elementos_peticoes_catalogo_v7_2026-12-01.md`, `dados/elementos/` | Aprovado pelo responsável em 2026-12-02; importado no brief 033 | 213 elementos; mapa dos 3 tipos do MVP (2026-12-02) |
-| Banco de exemplos de elementos | `fabrica/elementos.py`; `saida/banco_exemplos/` (fora do git) | Construído no brief 033; vazio até a primeira rodada da base | — |
-| Gate | `scripts/verificar.sh` | Em uso | 1320 testes passando no Mac (2026-12-02, brief 033) |
+| Banco de exemplos de elementos | `fabrica/elementos.py`; `saida/banco_exemplos/` (fora do git) | Construído no brief 033; alimentado pela rodada `b01` | 68 eventos (2026-12-02) |
+| Gate | `scripts/verificar.sh` | Em uso | 1350 testes passando no Mac (2026-12-02, brief 035) |
 | Entrega | `scripts/entregar.sh <NNN>` e `scripts/entregar.sh --documentos` | Em uso | Dois commits por brief, código e documentos (brief 030) |
 | Ambiente do Python | `uv.lock`, `.python-version`; `uv sync` recria o `.venv` | Em uso | Python 3.12.14 (2026-11-28) |
 | Dados aprovados | `dados/` | Aprovados; textos de lei conferidos | 56 dispositivos na tabela de normas (2026-11-28, brief 028) |
-| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 9 arquivos (2026-12-01) |
+| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 10 arquivos (2026-12-02, brief 035) |
 | Roteiro do ensaio | `docs/roteiros/roteiro_ensaio_2026-11-21.md` | Pronto | — |
 
 ## 3. Em andamento
@@ -31,6 +32,8 @@ A fábrica (`python -m fabrica`) gera petições fictícias do direito brasileir
 |---|---|---|
 | Base de 20 petições-modelo pelo Opus | 032 | Entregue em 2026-12-01, no ramo `base-032`; espera a integração |
 | Catálogo de elementos e banco de exemplos na base | 033 (versão 2) | Entregue em 2026-12-02, no mesmo ramo `base-032`; espera a integração e o responsável rodar as 10 primeiras petições |
+| Revisão por trechos e pasta de aprovação | 035 | Entregue no mesmo ramo `base-032`; espera a integração e a revisão das 3 petições de `peticoes_para_aprovar/b01/` |
+| Endereçamento do CPC de 2015, regras fixas (guardrails) e pasta de aprovação | 034 | Escrito e não executado, substituído pelo 035 |
 | Base de petições (versão anterior) | 031 | Escrito e não executado, substituído pelo 032 |
 | Ensaio de três peças | 024 | Rodado (`e01`, 2026-11-28); as três peças descartadas na terceira versão |
 
@@ -95,6 +98,16 @@ Decisões do responsável de 2026-12-02, aplicadas pelo brief 033 (as de 6 a 11 
 10. **Exemplo com dois ou mais erros apontados deixa de ser oferecido**; continua no banco, com o histórico.
 11. **A base roda em ordem (B01 a B20), e o banco é atualizado a cada peça aprovada.**
 12. **Primeiro, 10 petições para o responsável aprovar:** B01, B03, B05, B07, B09, B11, B13, B16, B17 e B20. A que ele reprovar sai do banco pelo `--reprovar`; os outros 10 casos só rodam depois da leitura dele.
+
+Decisões do responsável de 2026-12-02, aplicadas pelo brief 035 (o brief 034, escrito e não executado, foi substituído pelo 035):
+
+1. **Pasta de aprovação.** As petições aprovadas pela conferência automática ficam em `~/github/pet_sint/peticoes_para_aprovar/<rodada>/`, para o responsável revisar, sem abrir as pastas internas do programa.
+2. **A revisão é por trecho**: cada parte marcada com o código do elemento do catálogo.
+3. **Trecho aprovado vira modelo** para os trechos parecidos das outras petições: mesmo elemento, mesmo tipo de peça, de preferência a mesma matéria.
+4. **Trecho reprovado vira informação para as regras fixas.** O responsável escreve o motivo em linguagem comum; a IA classifica a correção.
+5. **A correção vale para todas as petições**: as já feitas são conferidas de novo, as com o mesmo erro são refeitas pelo aplicativo, as futuras já nascem com a correção.
+6. **Nenhuma sessão do Project nem do Claude Code corrige petição à mão.** Quem escreve e refaz é o aplicativo.
+7. **A interface em HTML vem depois**, num brief próprio; até lá, a revisão é feita no formulário de texto ao lado de cada petição.
 
 Decisões anteriores:
 
