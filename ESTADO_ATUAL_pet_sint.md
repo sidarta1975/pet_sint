@@ -2,7 +2,7 @@
 
 **Nome do arquivo:** `ESTADO_ATUAL_pet_sint.md`.
 
-**Versão:** 4 · **Data:** 2026-12-03 · **Medido em:** 2026-12-02
+**Versão:** 5 · **Data:** 2026-12-03 · **Medido em:** 2026-12-03
 
 Situação de hoje. Cada versão nova substitui esta; as anteriores ficam no histórico do git. Todo número vem com a data da medição. Substitui, desde o brief 030, as seções vivas de `docs/PLAN.md`, que fica no lugar só porque testes e briefs antigos o citam. O histórico dos briefs está em `CONTEXT_pet_sint.md`.
 
@@ -14,16 +14,17 @@ A fábrica (`python -m fabrica`) gera petições fictícias do direito brasileir
 
 | Peça | Onde está | Estado | Medição |
 |---|---|---|---|
-| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Ensaio `e01` rodado em 2026-11-28: 42 chamadas, US$ 0,67; as três peças descartadas na terceira versão, sobretudo pelas regras de comparação de forma (`saida/conferencias/e01_*_v3.json`, no Mac) | 37 arquivos de código no mypy (2026-12-02, brief 035) |
+| Fábrica, com os comandos `preparar`, `ensaio`, `fichas`, `avancar`, `revisar`, `erros`, `testar`, `publicar`, `relatorio` | `fabrica/` (ponto de entrada `fabrica/__main__.py`) | Ensaio `e01` rodado em 2026-11-28: 42 chamadas, US$ 0,67; as três peças descartadas na terceira versão, sobretudo pelas regras de comparação de forma (`saida/conferencias/e01_*_v3.json`, no Mac) | 40 arquivos de código no mypy (2026-12-03, brief 036) |
 | Base de petições-modelo: comando `base`, fora da esteira | `fabrica/base.py`, `dados/base/`, `instrucoes/base_*.md` | Construído no brief 032; catálogo de elementos e banco de exemplos no brief 033; `--refazer` e pasta de aprovação no brief 035; rodada `b01` com B01, B03 e B11 aprovadas na versão 1, no Mac | 20 casos (2026-12-01); 3 aprovadas (2026-12-02) |
 | Revisão por trechos e correções do revisor: comando `revisao` | `fabrica/revisao_trechos.py`; `peticoes_para_aprovar/` e `saida/correcoes/` (fora do git) | Construído no brief 035; `peticoes_para_aprovar/b01/` preparada no Mac; espera a revisão do responsável | 3 petições, 56 trechos nos formulários (2026-12-02) |
+| Página de revisão e atualização por trecho: `revisar --rodada` | `fabrica/interface/`, `fabrica/atualizacao.py`; versões em `saida/base/<rodada>/versoes/` | Construída no brief 036; aberta no Mac com a rodada `b01`, sem aplicar nada | 3 petições, 56 trechos na página (2026-12-03) |
 | Catálogo de elementos, versão 7 | `docs/referencias/elementos_peticoes_catalogo_v7_2026-12-01.md`, `dados/elementos/` | Aprovado pelo responsável em 2026-12-02; importado no brief 033 | 213 elementos; mapa dos 3 tipos do MVP (2026-12-02) |
 | Banco de exemplos de elementos | `fabrica/elementos.py`; `saida/banco_exemplos/` (fora do git) | Construído no brief 033; alimentado pela rodada `b01` | 68 eventos (2026-12-02) |
-| Gate | `scripts/verificar.sh` | Em uso | 1350 testes passando no Mac (2026-12-02, brief 035) |
+| Gate | `scripts/verificar.sh` | Em uso | 1385 testes passando no Mac (2026-12-03, brief 036) |
 | Entrega | `scripts/entregar.sh <NNN>` e `scripts/entregar.sh --documentos` | Em uso | Dois commits por brief, código e documentos (brief 030) |
 | Ambiente do Python | `uv.lock`, `.python-version`; `uv sync` recria o `.venv` | Em uso | Python 3.12.14 (2026-11-28) |
 | Dados aprovados | `dados/` | Aprovados; textos de lei conferidos | 56 dispositivos na tabela de normas (2026-11-28, brief 028) |
-| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 10 arquivos (2026-12-02, brief 035) |
+| Instruções aos modelos | `instrucoes/` | Sem a frase que provocava a recusa do Opus (brief 030) | 11 arquivos (2026-12-03, brief 036) |
 | Roteiro do ensaio | `docs/roteiros/roteiro_ensaio_2026-11-21.md` | Pronto | — |
 
 ## 3. Em andamento
@@ -32,6 +33,7 @@ A fábrica (`python -m fabrica`) gera petições fictícias do direito brasileir
 |---|---|---|
 | Base de 20 petições-modelo pelo Opus | 032 | Entregue em 2026-12-01, no ramo `base-032`; espera a integração |
 | Catálogo de elementos e banco de exemplos na base | 033 (versão 2) | Entregue em 2026-12-02, no mesmo ramo `base-032`; espera a integração e o responsável rodar as 10 primeiras petições |
+| Interface de revisão e correção em dois campos | 036 | Entregue no mesmo ramo `base-032`; espera a integração e a revisão das 3 petições pela página |
 | Revisão por trechos e pasta de aprovação | 035 | Entregue no mesmo ramo `base-032`; espera a integração e a revisão das 3 petições de `peticoes_para_aprovar/b01/` |
 | Endereçamento do CPC de 2015, regras fixas (guardrails) e pasta de aprovação | 034 | Escrito e não executado, substituído pelo 035 |
 | Base de petições (versão anterior) | 031 | Escrito e não executado, substituído pelo 032 |
@@ -108,6 +110,15 @@ Decisões do responsável de 2026-12-02, aplicadas pelo brief 035 (o brief 034, 
 5. **A correção vale para todas as petições**: as já feitas são conferidas de novo, as com o mesmo erro são refeitas pelo aplicativo, as futuras já nascem com a correção.
 6. **Nenhuma sessão do Project nem do Claude Code corrige petição à mão.** Quem escreve e refaz é o aplicativo.
 7. **A interface em HTML vem depois**, num brief próprio; até lá, a revisão é feita no formulário de texto ao lado de cada petição.
+
+Decisões do responsável de 2026-12-03, aplicadas pelo brief 036 (modelo de tela aprovado):
+
+1. **Visual aprovado**: petições à esquerda, com o andamento; a petição aberta no centro, um cartão por trecho, com Aprovar e Reprovar; à direita, o mesmo trecho nas outras petições e as correções já criadas; embaixo, o resumo e o botão "Aplicar revisão".
+2. **A correção tem dois campos**, ao reprovar: motivo do erro e versão correta; o responsável preenche um, outro ou os dois, e a página mostra o que o agente vai fazer.
+3. **Só o motivo**: entra nas regras fixas (guardrail), com a classificação do brief 035, e o agente revisa por raciocínio as petições parecidas, atualizando as que violam a regra nova.
+4. **Só a versão correta**: a petição revisada a recebe literalmente; a versão vira exemplo, e o agente confere se ela serve a cada petição parecida e atualiza as que devem mudar.
+5. **Os dois campos**: as duas ações.
+6. **A atualização é por trecho**, não pela petição inteira; o `--refazer` do brief 035 fica para a petição que não se conserta por trecho.
 
 Decisões do responsável de 2026-12-03 sobre as pendências do brief 035:
 
