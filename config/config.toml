@@ -76,6 +76,11 @@ modelo = "opus"   # brief 036, seção 3
 esforco = "medium"   # brief 036, seção 3
 teto_saida_tokens = 8000   # brief 036, seção 3
 
+[tarefas.sugerir_elemento]
+modelo = "opus"   # brief 037, seção 1
+esforco = "medium"   # brief 037, seção 1
+teto_saida_tokens = 8000   # brief 037, seção 1
+
 [api]
 modo_chamada = "uma_a_uma"               # ARQUITETURA §2.1
 esperas_novas_tentativas_segundos = [30, 120, 480]   # §7.1: 30 s, 2 min, 8 min

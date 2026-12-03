@@ -28,6 +28,7 @@ from typing import Literal
 from fabrica.comum.arquivos import Arquivos
 from fabrica.comum.formatos import (
     CatalogoElementos,
+    ComplementoCatalogo,
     ElementoCatalogo,
     EventoExemplo,
     ExemploElemento,
@@ -55,6 +56,9 @@ __all__ = [
 
 CATALOGO = "dados/elementos/catalogo_v7.json"
 MAPA = "dados/elementos/mapa_tipos.json"
+# Brief 037: liberações e elementos novos aprovados pelo responsável. O catálogo v7 e o
+# mapa não mudam; quem lê os dois pelas funções abaixo recebe também o complemento.
+COMPLEMENTO = "saida/elementos/complemento.json"
 BANCO = "saida/banco_exemplos"
 EXEMPLOS = f"{BANCO}/exemplos"
 EVENTOS = f"{BANCO}/eventos.jsonl"
@@ -186,12 +190,38 @@ def importar(origem: Path, destino: Path) -> CatalogoElementos:
     return catalogo
 
 
+def _complemento(arquivos: Arquivos) -> ComplementoCatalogo | None:
+    if not arquivos.existe(COMPLEMENTO):
+        return None
+    return arquivos.ler_json(COMPLEMENTO, ComplementoCatalogo)
+
+
 def ler_catalogo_gravado(arquivos: Arquivos) -> CatalogoElementos:
-    return arquivos.ler_json(CATALOGO, CatalogoElementos)
+    """O catálogo v7 mais os elementos novos aprovados (brief 037)."""
+    catalogo = arquivos.ler_json(CATALOGO, CatalogoElementos)
+    complemento = _complemento(arquivos)
+    if complemento is None or not complemento.elementos_novos:
+        return catalogo
+    existentes = {e.codigo for e in catalogo.elementos}
+    novos = [n.elemento for n in complemento.elementos_novos if n.codigo not in existentes]
+    return catalogo.model_copy(update={"elementos": [*catalogo.elementos, *novos]})
 
 
 def ler_mapa(arquivos: Arquivos) -> MapaTipos:
-    return arquivos.ler_json(MAPA, MapaTipos)
+    """O mapa dos tipos mais as liberações aprovadas (brief 037)."""
+    mapa = arquivos.ler_json(MAPA, MapaTipos)
+    complemento = _complemento(arquivos)
+    if complemento is None or not complemento.liberacoes:
+        return mapa
+    tipos = []
+    for mapa_tipo in mapa.tipos:
+        blocos = {bloco: list(codigos) for bloco, codigos in mapa_tipo.blocos.items()}
+        for li in complemento.liberacoes:
+            if li.tipo == mapa_tipo.tipo and li.bloco in blocos:
+                if li.codigo not in blocos[li.bloco]:
+                    blocos[li.bloco].append(li.codigo)
+        tipos.append(mapa_tipo.model_copy(update={"blocos": blocos}))
+    return mapa.model_copy(update={"tipos": tipos})
 
 
 def mapa_do_tipo(mapa: MapaTipos, tipo: str) -> MapaTipo:
@@ -431,6 +461,22 @@ class Banco:
             for c in self.arquivos.listar(EXEMPLOS, "*/*.json")
         ]
 
+    def atribuicoes(self) -> dict[str, str]:
+        """Brief 037: trecho sem elemento → o código validado pelo responsável."""
+        atribuidos: dict[str, str] = {}
+        for e in self.eventos():
+            if e.evento == "elemento_atribuido" and e.item:
+                atribuidos[e.exemplo] = e.item
+            elif e.evento == "atribuicao_desfeita":
+                atribuidos.pop(e.exemplo, None)
+        return atribuidos
+
+    def codigo_de(self, exemplo: str | ExemploElemento) -> str:
+        """O código que vale para o exemplo: o atribuído, se houver; senão o dele."""
+        id_ = exemplo if isinstance(exemplo, str) else exemplo.id
+        codigo = exemplo.codigo if isinstance(exemplo, ExemploElemento) else codigo_do_exemplo(id_)
+        return self.atribuicoes().get(id_, codigo)
+
     def exemplo(self, id_: str) -> ExemploElemento | None:
         caminho = self.caminho(id_)
         if not self.arquivos.existe(caminho):
@@ -490,12 +536,15 @@ class Banco:
         historicos = self.historicos()
         vazio = Historico(0, 0, 0, False)
         exemplos = self.exemplos()
+        atribuidos = self.atribuicoes()  # brief 037
         escolhidos: dict[str, list[ExemploElemento]] = {}
         for codigo in codigos_dos_blocos(mapa_tipo):
             candidatos = [
                 e
                 for e in exemplos
-                if e.tipo == tipo and e.codigo == codigo and historicos.get(e.id, vazio).oferecido
+                if e.tipo == tipo
+                and atribuidos.get(e.id, e.codigo) == codigo
+                and historicos.get(e.id, vazio).oferecido
             ]
             candidatos.sort(
                 key=lambda e: (

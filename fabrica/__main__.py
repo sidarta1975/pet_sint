@@ -30,6 +30,7 @@ from fabrica import (
     relatorios,
     revisao,
     revisao_trechos,
+    sugestao_elemento,
     teste_conferentes,
 )
 from fabrica.comum import config
@@ -511,8 +512,18 @@ def _reprovar_base(opcoes: dict[str, str], servicos: Servicos) -> int:
 
 
 def comando_elementos(argumentos: Sequence[str], servicos: Servicos, ler_linha: LerLinha) -> int:
-    """Importa o catálogo de elementos v7 para `dados/elementos/` (brief 033)."""
-    uso = "uso: python -m fabrica elementos --importar <caminho do catálogo .md>"
+    """Importa o catálogo de elementos v7 para `dados/elementos/` (brief 033);
+    `--sugerir --rodada bNN` pede as sugestões de elemento da rodada (brief 037)."""
+    uso = (
+        "uso: python -m fabrica elementos --importar <caminho do catálogo .md>\n"
+        "     python -m fabrica elementos --sugerir --rodada bNN"
+    )
+    if "--sugerir" in argumentos:
+        opcoes = _opcoes([a for a in argumentos if a != "--sugerir"], ["--rodada"])
+        if opcoes is None or list(opcoes) != ["--rodada"]:
+            print(uso, file=sys.stderr)
+            return 2
+        return _sugerir_elementos(opcoes["--rodada"], servicos, ler_linha)
     opcoes = _opcoes(argumentos, ["--importar"])
     if not opcoes or "--importar" not in opcoes:
         print(uso, file=sys.stderr)
@@ -525,6 +536,40 @@ def comando_elementos(argumentos: Sequence[str], servicos: Servicos, ler_linha: 
         return 2
     print(
         f"catálogo v{catalogo.versao}: {len(catalogo.elementos)} elementos em {elementos.CATALOGO}"
+    )
+    return 0
+
+
+def _sugerir_elementos(rodada: str, servicos: Servicos, ler_linha: LerLinha) -> int:
+    def confirmar(chamadas: int, custo: int) -> bool:
+        dolares = custo / revisao_trechos.MILIONESIMOS_POR_DOLAR
+        print(
+            f"elementos: {chamadas} chamada(s) à API (uma por petição com trecho sem "
+            f"elemento); custo estimado: US$ {dolares:.2f}.",
+            flush=True,
+        )
+        return ler_linha("Seguir? (s/n) ").strip().lower() in ("s", "sim")
+
+    try:
+        feita = sugestao_elemento.sugerir_rodada(rodada, servicos, confirmar, avisar=avisar)
+    except (sugestao_elemento.ErroSugestao, revisao_trechos.ErroRevisao) as erro:
+        print(f"elementos recusado: {erro}", file=sys.stderr)
+        return 2
+    except revisao_trechos.Parada as parada:
+        print(
+            f"elementos parou ({parada.situacao}): rode o mesmo comando de novo para retomar.",
+            file=sys.stderr,
+        )
+        return 1
+    except ErroApi as erro:
+        print(f"elementos parou: {erro}", file=sys.stderr)
+        return 2
+    if feita is None:
+        print("elementos: nada foi pedido.", file=sys.stderr)
+        return 1
+    print(
+        f"elementos: {len(dict.fromkeys(feita.sugestoes))} sugestão(ões) a validar na página; "
+        f"{len(feita.sem_sugestao)} trecho(s) sem sugestão."
     )
     return 0
 

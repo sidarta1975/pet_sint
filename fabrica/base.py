@@ -31,7 +31,7 @@ from pathlib import PurePosixPath
 
 from pydantic import BaseModel, ValidationError
 
-from fabrica import elementos, estruturas, revisao_trechos
+from fabrica import elementos, estruturas, revisao_trechos, sugestao_elemento
 from fabrica.comum.api_claude import RESPOSTAS, ApiClaude
 from fabrica.comum.arquivos import Arquivos
 from fabrica.comum.formatos import (
@@ -150,6 +150,8 @@ class Execucao:
     parada: str | None = None  # "pausa" ou "corte": o comando para e retoma depois
     relatorio: str | None = None
     pasta_de_aprovacao: str | None = None  # brief 035
+    sugestoes: list[str] = field(default_factory=list)  # brief 037
+    sem_sugestao: list[tuple[str, str]] = field(default_factory=list)  # trecho, porquê
 
 
 @dataclass(frozen=True)
@@ -234,7 +236,7 @@ def _programa(
         for frase in elementos.conferir_marcadores(
             elementos.ler_marcadores(peticao),
             ctx.mapa_do_tipo(caso.tipo),
-            {e.id: e.codigo for e in oferecidos},
+            {e.id: ctx.banco.codigo_de(e) for e in oferecidos},  # brief 037
             ctx.catalogo_elementos,
         )
     ]
@@ -364,7 +366,7 @@ def _oferecidos(caso: CasoBase, versao: int, ctx: _Contexto) -> list[ExemploElem
 def _banco_markdown(oferecidos: Sequence[ExemploElemento], ctx: _Contexto) -> str:
     agrupados: dict[str, list[ExemploElemento]] = {}
     for e in oferecidos:
-        agrupados.setdefault(e.codigo, []).append(e)
+        agrupados.setdefault(ctx.banco.codigo_de(e), []).append(e)
     return elementos.banco_em_markdown(agrupados, ctx.banco, ctx.catalogo_elementos)
 
 
@@ -767,7 +769,7 @@ def _linha(caso: CasoBase, desfecho: DesfechoBase | None) -> str:
     return f"- {caso.id}: descartada ({desfecho.causa}) na versão {desfecho.versao}: {motivo}"
 
 
-def _relatorio(ctx: _Contexto, casos: Sequence[CasoBase]) -> str:
+def _relatorio(ctx: _Contexto, casos: Sequence[CasoBase], execucao: Execucao | None = None) -> str:
     arquivos = ctx.servicos.arquivos
     desfechos = {
         c.id: arquivos.ler_json(f"{ctx.pasta}/{c.id}_desfecho.json", DesfechoBase)
@@ -797,6 +799,7 @@ def _relatorio(ctx: _Contexto, casos: Sequence[CasoBase]) -> str:
         "",
         *_secao_banco(ctx, casos),
         *_secao_reprovadas(ctx, casos),
+        *_secao_sugestoes(execucao),
     ]
     nome = "relatorio.md"
     numero = 1
@@ -839,6 +842,16 @@ def _secao_banco(ctx: _Contexto, casos: Sequence[CasoBase]) -> list[str]:
             lidas = ctx.servicos.arquivos.ler_json(caminho, RecusasIgnoradasBase).recusas
             ignoradas += [f"  - {caso.id}: {r.exemplo} ({r.motivo})" for r in lidas]
     return [*linhas, *(ignoradas or ["  - nenhuma"]), ""]
+
+
+def _secao_sugestoes(execucao: Execucao | None) -> list[str]:
+    """Brief 037: as sugestões de elemento desta execução e os trechos que ficaram sem."""
+    linhas = ["## Sugestões de elemento (a validar na página de revisão)", ""]
+    sugestoes = execucao.sugestoes if execucao else []
+    sem = execucao.sem_sugestao if execucao else []
+    linhas += [f"- {s}" for s in sugestoes] or ["- nenhuma nova"]
+    linhas += [f"- {trecho}: sem sugestão ({porque})" for trecho, porque in sem]
+    return [*linhas, ""]
 
 
 def _secao_reprovadas(ctx: _Contexto, casos: Sequence[CasoBase]) -> list[str]:
@@ -982,7 +995,22 @@ def _rodar_casos(
         arquivos.gravar_json(caminho, desfecho)
         execucao.desfechos[caso.id] = desfecho
         avisar(_linha(caso, desfecho)[2:])
-    execucao.relatorio = _relatorio(ctx, no_relatorio)
+        if desfecho.situacao == "aprovada":
+            # Brief 037: trecho sem elemento ganha uma sugestão da IA, a validar.
+            try:
+                feita = sugestao_elemento.sugerir_peticao(ctx.rodada, caso.id, ctx.servicos)
+            except revisao_trechos.Parada as parada:
+                execucao.parada = parada.situacao
+                avisar(
+                    f"{caso.id}: sugestão de elemento parada ({parada.situacao}); "
+                    f"rode `elementos --sugerir --rodada {ctx.rodada}` para retomar"
+                )
+                return execucao
+            execucao.sugestoes += [s for s in feita.sugestoes if s not in execucao.sugestoes]
+            execucao.sem_sugestao += feita.sem_sugestao
+            for id_ in dict.fromkeys(feita.sugestoes):
+                avisar(f"{caso.id}: sugestão de elemento {id_}, a validar na página")
+    execucao.relatorio = _relatorio(ctx, no_relatorio, execucao)
     # Brief 035: as aprovadas vão para a pasta de aprovação, com o formulário.
     if any(d.situacao == "aprovada" for d in execucao.desfechos.values()):
         execucao.pasta_de_aprovacao = str(revisao_trechos.preparar(ctx.rodada, ctx.servicos).pasta)

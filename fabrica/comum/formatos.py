@@ -195,6 +195,7 @@ Tarefa = Literal[
     "base_conferencia",  # brief 032
     "classificar_correcao",  # brief 035
     "atualizar_trecho",  # brief 036
+    "sugerir_elemento",  # brief 037
 ]
 
 ROTULO_POR_NOME: dict[str, str] = {
@@ -1443,6 +1444,8 @@ EventoBanco = Literal[
     "reprovado_pelo_responsavel",
     "aprovado_pelo_responsavel",  # brief 035
     "atualizado_por_correcao",  # brief 036: o trecho trocado pelo agente sai do banco
+    "elemento_atribuido",  # brief 037: o trecho sem elemento recebe o código validado
+    "atribuicao_desfeita",  # brief 037: o responsável desfez a validação
 ]
 
 
@@ -1633,6 +1636,94 @@ class OrigemConcluida(Modelo):
 
 
 # ---------------------------------------------------------------------------
+# Sugestão de elemento para trecho sem elemento, validada pelo responsável (brief 037)
+# ---------------------------------------------------------------------------
+
+AcaoSugestao = Literal["liberar_existente", "criar_novo", "mesma_sugestao"]
+
+
+class FichaSugerida(Modelo):
+    """A ficha de um elemento novo, nos campos e critérios do catálogo (seção 3)."""
+
+    familia: Literal["C", "D", "E", "G", "H", "I", "J", "K"]  # a letra do código novo
+    nome: str
+    nivel: Annotated[int, Field(ge=1, le=4)]
+    presenca: str
+    peso: PesoElemento
+    funcao: str
+    onde_aparece: str
+    fundamento: str
+    subelementos: str
+    consequencia: str
+    erros_comuns: str
+    ordem_tipica: str
+
+
+class ItemSugestao(Modelo):
+    trecho: str
+    acao: AcaoSugestao
+    codigo: str  # liberar_existente; senão vazio
+    sugestao: str  # mesma_sugestao (S0001); senão vazio
+    ficha: FichaSugerida | None  # criar_novo
+    bloco: str  # o bloco da estrutura do tipo em que o elemento entra
+    justificativa: str
+
+
+class RespostaSugestaoElemento(Modelo):
+    """A resposta da tarefa `sugerir_elemento`: um item por trecho sem elemento."""
+
+    sugestoes_de_elemento: list[ItemSugestao]
+
+
+EventoDeSugestao = Literal[
+    "sugerida", "trecho_agrupado", "aprovada", "recusada", "validacao_desfeita"
+]
+
+
+class EventoSugestao(Modelo):
+    """Uma linha de `saida/elementos/sugestoes.jsonl`, só acrescentado."""
+
+    id: Annotated[str, Field(pattern=r"^S\d{4}$")]
+    evento: EventoDeSugestao
+    data: datetime.datetime
+    rodada: str
+    caso: Annotated[str, Field(pattern=r"^B\d{2}$")] | None
+    trecho: str | None
+    tipo_peca: NomeCurto
+    acao: Literal["liberar_existente", "criar_novo"]
+    codigo: str  # o existente, o reservado para o novo, ou vazio
+    bloco: str
+    ficha: FichaSugerida | None
+    justificativa: str
+    observacao: str  # a do responsável, na validação
+    pedido: str  # o pedido que gerou o evento, ou vazio
+
+
+class LiberacaoElemento(Modelo):
+    tipo: NomeCurto
+    bloco: str
+    codigo: CodigoElemento
+    sugestao: str
+    data: datetime.datetime
+
+
+class ElementoNovo(Modelo):
+    codigo: CodigoElemento
+    elemento: ElementoCatalogo
+    sugestao: str
+    origem: str  # a petição e o trecho de onde veio
+    data: datetime.datetime
+
+
+class ComplementoCatalogo(Modelo):
+    """`saida/elementos/complemento.json`: refeito dos eventos a cada validação."""
+
+    versao_catalogo: Literal["7"]
+    liberacoes: list[LiberacaoElemento]
+    elementos_novos: list[ElementoNovo]
+
+
+# ---------------------------------------------------------------------------
 # Esquema das respostas estruturadas
 # ---------------------------------------------------------------------------
 
@@ -1650,6 +1741,7 @@ MODELOS_RESPOSTA: dict[str, type[Modelo]] = {
     "RespostaConferenciaBase": RespostaConferenciaBase,  # brief 032
     "CorrecaoClassificada": CorrecaoClassificada,  # brief 035
     "RespostaAtualizacao": RespostaAtualizacao,  # brief 036
+    "RespostaSugestaoElemento": RespostaSugestaoElemento,  # brief 037
 }
 
 
@@ -1725,6 +1817,7 @@ class ConfigTarefas(Modelo):
     base_conferencia: ConfigTarefa  # brief 032
     classificar_correcao: ConfigTarefa  # brief 035
     atualizar_trecho: ConfigTarefa  # brief 036
+    sugerir_elemento: ConfigTarefa  # brief 037
 
 
 class ConfigApi(Modelo):

@@ -58,6 +58,7 @@
   .efeito { font-size: 13px; line-height: 1.5; color: #22221F; border-top: 1px solid #EBD3BE; padding-top: 10px; white-space: pre-line; }
   .situacao { font-size: 12px; color: #5F5E57; }
   .desfazer { min-height: 44px; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid #E3E2DC; background: #FFFFFF; color: #4A4943; }
+  .desfazer.oculto { visibility: hidden; }
   .confirmar { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: #EFEFEA; font-size: 13px; line-height: 1.45; }
   .salvar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .salvar button { min-height: 44px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; border: 1px solid #C2620F; background: #C2620F; color: #FFFFFF; }
@@ -136,7 +137,8 @@ const estado = {
   rodadas: [], rodada: null, peticoes: [], correcoes: [], atual: null, peticao: null,
   filtro: "todos", escolhido: null, porParte: false, parecidos: null,
   abertos: {}, rascunhos: {}, mensagens: {},
-  sujos: {}, salvosEm: {}, confirmando: {},  // alterações não salvas e o horário do último salvamento
+  sujos: {}, salvosEm: {}, confirmando: {},
+  sugestoes: [], pendentesSug: 0, observacoes: {},  // brief 037  // alterações não salvas e o horário do último salvamento
 };
 
 const EFEITO = {
@@ -195,7 +197,13 @@ async function carregarTudo() {
   await carregarRodada();
 }
 
+async function carregarSugestoes() {
+  const s = await pegar("/api/sugestoes");
+  estado.sugestoes = s.sugestoes; estado.pendentesSug = s.pendentes;
+}
+
 async function carregarRodada() {
+  await carregarSugestoes();
   const r = await pegar("/api/peticoes?rodada=" + q(estado.rodada));
   estado.peticoes = r.peticoes;
   estado.correcoes = r.correcoes;
@@ -217,6 +225,7 @@ async function carregarParecidos(trecho) {
 }
 
 async function recarregar() {
+  await carregarSugestoes();
   const r = await pegar("/api/peticoes?rodada=" + q(estado.rodada));
   estado.peticoes = r.peticoes;
   estado.correcoes = r.correcoes;
@@ -324,7 +333,8 @@ function cartao(t, rodada, id, compacto) {
         el("span", { class: "elemento" }, t.nome)),
       el("div", { class: "botoes" },
         // "Desfazer" fica à esquerda: Aprovar e Reprovar nunca mudam de lugar.
-        t.decisao ? el("button", { type: "button", class: "desfazer", onclick: () => pedirDesfazer(t, rodada, id) }, t.decisao === "aprovo" ? "Desfazer aprovação" : "Desfazer reprovação") : null,
+        // O espaço do Desfazer fica sempre reservado: nenhum botão muda de lugar.
+        el("button", { type: "button", class: "desfazer" + (t.decisao ? "" : " oculto"), disabled: !t.decisao, "aria-hidden": t.decisao ? null : "true", tabindex: t.decisao ? null : "-1", onclick: () => pedirDesfazer(t, rodada, id) }, t.decisao === "reprovo" ? "Desfazer reprovação" : "Desfazer aprovação"),
         el("button", { type: "button", class: "bt a" + (t.decisao === "aprovo" ? " on" : ""), onclick: () => aoClicar(t, rodada, id, "a") }, "Aprovar"),
         el("button", { type: "button", class: "bt r" + (aberto ? " on" : ""), onclick: () => aoClicar(t, rodada, id, "r") }, "Reprovar"))),
     estado.confirmando[k] && t.decisao ? el("div", { class: "confirmar", role: "alertdialog" },
@@ -395,7 +405,8 @@ function desenharPeticoes() {
     el("button", { type: "button", class: "peticao" + (p.id === estado.atual ? " ativa" : ""), onclick: async () => { estado.atual = p.id; await carregarPeticao(); window.scrollTo(0, 0); } },
       el("span", { class: "nome" }, p.id + " · " + p.rotulo),
       el("span", { class: "materia" }, p.materia),
-      el("span", { class: "progresso" }, p.revisados + " de " + p.total + " trechos revisados" + (p.atualizados ? " · " + p.atualizados + " atualizado(s) pelo agente" : "")))));
+      el("span", { class: "progresso" }, p.revisados + " de " + p.total + " trechos revisados" + (p.atualizados ? " · " + p.atualizados + " atualizado(s) pelo agente" : "")),
+      p.sugestoes ? el("span", { class: "progresso", style: "color: #9A4A0B; font-weight: 600" }, p.sugestoes + " sugestão(ões) de elemento a validar") : null)));
 }
 
 function desenharPeticao() {
@@ -404,9 +415,14 @@ function desenharPeticao() {
   document.getElementById("nome-peticao").textContent = p.id + " · " + p.rotulo;
   const visiveis = p.trechos.filter(passa);
   document.getElementById("sub-peticao").textContent = p.materia + " · " + visiveis.length + " de " + p.trechos.length + " trechos";
-  const opcoes = [["todos", "Todos"], ["revisar", "A revisar"], ["aprovados", "Aprovados"], ["reprovados", "Reprovados"], ["atualizados", "Atualizados pelo agente"]];
+  const opcoes = [["todos", "Todos"], ["revisar", "A revisar"], ["aprovados", "Aprovados"], ["reprovados", "Reprovados"], ["atualizados", "Atualizados pelo agente"], ["sugestoes", "Sugestões de elemento (" + estado.pendentesSug + ")"]];
   document.getElementById("filtro").replaceChildren(...opcoes.map(([v, nome]) =>
     el("button", { type: "button", class: estado.filtro === v ? "ativo" : "", "aria-pressed": estado.filtro === v ? "true" : "false", onclick: () => { estado.filtro = v; desenhar(); } }, nome)));
+  if (estado.filtro === "sugestoes") {  // brief 037: as sugestões de todas as petições
+    document.getElementById("sub-peticao").textContent = estado.pendentesSug + " sugestão(ões) a validar, de todas as petições";
+    document.getElementById("trechos").replaceChildren(...(estado.sugestoes.length ? estado.sugestoes.map(cartaoSugestao) : [el("div", { class: "vazio" }, "Nenhuma sugestão de elemento ainda.")]));
+    return;
+  }
   document.getElementById("trechos").replaceChildren(...(visiveis.length ? visiveis.map((t) => cartao(t, p.rodada, p.id, false)) : [el("div", { class: "vazio" }, "Nenhum trecho neste filtro.")]));
 }
 
@@ -455,6 +471,68 @@ function desenhar() {
   desenharPeticao();
   desenharParecidos();
   desenharCorrecoes();
+}
+
+// --- sugestões de elemento (brief 037) ------------------------------------------------
+
+const SITUACAO = { pendente: "a validar", aprovada: "aprovada", recusada: "recusada" };
+const CAMPOS_FICHA = [["nivel", "Nível"], ["presenca", "Presença"], ["peso", "Peso"], ["funcao", "Função"], ["onde_aparece", "Onde aparece"], ["fundamento", "Fundamento"], ["subelementos", "Subelementos"], ["consequencia", "Consequência da falta ou do erro"], ["erros_comuns", "Erros comuns"], ["ordem_tipica", "Ordem típica"]];
+
+async function validarSugestao(s, decisao) {
+  const k = "sug|" + s.id;
+  delete estado.confirmando[k];
+  const observacao = estado.observacoes[s.id] !== undefined ? estado.observacoes[s.id] : (s.observacao || "");
+  try {
+    await enviar("/api/sugestao", { id: s.id, decisao, observacao });
+    estado.mensagens[k] = { erro: false, texto: decisao === "aprovar" ? "Sugestão aprovada." : decisao === "recusar" ? "Sugestão recusada." : "Validação desfeita: a sugestão volta a “a validar”." };
+  } catch (falha) {
+    estado.mensagens[k] = { erro: true, texto: falha.message };
+  }
+  await recarregar();
+}
+
+function aoValidar(s, decisao) {
+  // Segundo clique não desfaz nada: desfazer só pelo botão próprio.
+  if ((decisao === "aprovar" && s.situacao === "aprovada") || (decisao === "recusar" && s.situacao === "recusada")) return;
+  validarSugestao(s, decisao);
+}
+
+function cartaoSugestao(s) {
+  const k = "sug|" + s.id;
+  const classe = "cartao" + (s.situacao === "aprovada" ? " aprovado" : s.situacao === "recusada" ? " reprovado" : "");
+  const desfazerTexto = s.situacao === "aprovada" ? "Desfazer aprovação da sugestão" : "Desfazer recusa da sugestão";
+  const acao = s.acao === "liberar_existente"
+    ? el("div", { class: "elemento" }, "Usar o elemento existente: " + s.nome + " (" + s.codigo + ")")
+    : s.ficha
+      ? el("div", { class: "elemento" }, "Criar elemento novo: " + s.nome + " (" + s.codigo + ")")
+      : el("div", { class: "alerta" }, "Criar elemento novo: a IA não escreveu a ficha. Recuse para que ela sugira de novo.");
+  const ficha = s.acao === "criar_novo" && s.ficha
+    ? el("div", { class: "item" }, ...CAMPOS_FICHA.map(([c, nome]) => el("div", null, el("strong", null, nome + ": "), String(s.ficha[c]))))
+    : null;
+  const obs = el("textarea", { id: "obs-" + s.id, rows: "2", placeholder: "Opcional: por que aprova ou recusa", oninput: (ev) => { estado.observacoes[s.id] = ev.target.value; } });
+  obs.value = estado.observacoes[s.id] !== undefined ? estado.observacoes[s.id] : (s.observacao || "");
+  const msg = estado.mensagens[k];
+  return el("section", { class: classe },
+    el("div", { class: "topo" },
+      el("div", { class: "quem" },
+        el("span", { class: "pequeno" }, "Sugestão " + s.id + " · " + SITUACAO[s.situacao] + " · bloco " + s.bloco),
+        acao),
+      el("div", { class: "botoes" },
+        el("button", { type: "button", class: "desfazer" + (s.situacao === "pendente" ? " oculto" : ""), disabled: s.situacao === "pendente", "aria-hidden": s.situacao === "pendente" ? "true" : null, tabindex: s.situacao === "pendente" ? "-1" : null, onclick: () => { estado.confirmando[k] = true; desenhar(); } }, s.situacao === "recusada" ? "Desfazer recusa da sugestão" : "Desfazer aprovação da sugestão"),
+        el("button", { type: "button", class: "bt a" + (s.situacao === "aprovada" ? " on" : ""), onclick: () => aoValidar(s, "aprovar") }, "Aprovar sugestão"),
+        el("button", { type: "button", class: "bt r" + (s.situacao === "recusada" ? " on" : ""), onclick: () => aoValidar(s, "recusar") }, "Recusar sugestão"))),
+    estado.confirmando[k] && s.situacao !== "pendente" ? el("div", { class: "confirmar", role: "alertdialog" },
+      el("div", null, el("strong", null, desfazerTexto + "?"), " A sugestão volta a “a validar”" + (s.situacao === "aprovada" ? " e os trechos voltam a ficar sem elemento." : ".")),
+      el("div", { class: "acoes" },
+        el("button", { type: "button", onclick: () => { delete estado.confirmando[k]; desenhar(); } }, "Cancelar"),
+        el("button", { type: "button", class: "principal", onclick: () => validarSugestao(s, "desfazer") }, desfazerTexto))) : null,
+    ficha,
+    el("div", null, el("strong", null, "Justificativa da IA: "), s.justificativa),
+    el("div", { class: "pequeno" }, "Trechos que a sugestão cobre (" + s.trechos.length + "):"),
+    ...s.trechos.map((t) => el("div", { class: "item" }, el("strong", null, t.id), " · " + t.rotulo + (t.titulo ? " · " + t.titulo : ""), el("p", { class: "texto", style: "font-size: 14px; margin-top: 6px" }, t.texto))),
+    el("div", { class: "campo" }, el("label", { for: "obs-" + s.id, style: "color: #4A4943" }, "Observação"), obs),
+    el("div", { class: "situacao" }, "A observação vai junto com a decisão. Nada muda no catálogo antes da sua aprovação."),
+    msg ? el("div", { class: "situacao" + (msg.erro ? " erro" : "") }, msg.texto) : null);
 }
 
 // --- aplicar --------------------------------------------------------------------------

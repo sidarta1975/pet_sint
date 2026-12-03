@@ -159,6 +159,53 @@ ATUALIZACAO_PADRAO: dict[str, str] = {
 }
 
 
+# Brief 037: a ficha de elemento novo que o cliente falso sugere sem fila.
+FICHA_SUGERIDA: dict[str, Any] = {
+    "familia": "K",
+    "nome": "Indicação do novo endereço da parte ré",
+    "nivel": 4,
+    "presenca": "Obrigatório",
+    "peso": "ALTO",
+    "funcao": "Dar ao juízo o endereço em que a parte ré pode ser citada.",
+    "onde_aparece": "Manifestação sobre aviso de recebimento negativo",
+    "fundamento": "CPC, art. 319, II",
+    "subelementos": "Endereço completo; origem da informação",
+    "consequencia": "Sem o endereço, a citação não se faz.",
+    "erros_comuns": "Repetir o endereço em que o aviso voltou.",
+    "ordem_tipica": "Depois da exposição do aviso negativo",
+}
+
+
+def trechos_do_pedido(argumentos: dict[str, Any]) -> list[str]:
+    """Os ids dos trechos sem elemento que o pedido de sugestão traz (brief 037)."""
+    textos = " ".join(b["text"] for b in argumentos["messages"][0]["content"])
+    return list(dict.fromkeys(re.findall(r"<!-- trecho: (\S+) -->", textos)))
+
+
+def sugestao_padrao(**campos: Any) -> Resposta:
+    """Criar elemento novo para cada trecho do pedido, no bloco que aceita sem_codigo."""
+
+    def responder(argumentos: dict[str, Any]) -> Any:
+        textos = " ".join(b["text"] for b in argumentos["messages"][0]["content"])
+        bloco = "novo_endereco" if "manifestacao_ar_negativo" in textos else "audiencia_conciliacao"
+        itens = [
+            {
+                "trecho": trecho,
+                "acao": "criar_novo",
+                "codigo": "",
+                "sugestao": "",
+                "ficha": FICHA_SUGERIDA,
+                "bloco": bloco,
+                "justificativa": "Nenhum elemento do catálogo cumpre a função.",
+                **campos,
+            }
+            for trecho in trechos_do_pedido(argumentos)
+        ]
+        return mensagem(json.dumps({"sugestoes_de_elemento": itens}, ensure_ascii=False))
+
+    return responder
+
+
 def texto(dados: dict[str, Any], parada: str = "end_turn") -> Resposta:
     return lambda argumentos: mensagem(json.dumps(dados, ensure_ascii=False), parada=parada)
 
@@ -192,6 +239,7 @@ class ApiDeTeste(ComFluxo):
         self.conferencias: list[Resposta] = []
         self.classificacoes: list[Resposta] = []  # brief 035
         self.atualizacoes: list[Resposta] = []  # brief 036
+        self.sugestoes: list[Resposta] = []  # brief 037
         self.enviados: list[dict[str, Any]] = []
         self.messages = self
 
@@ -204,6 +252,8 @@ class ApiDeTeste(ComFluxo):
             fila, padrao = self.classificacoes, texto(CLASSIFICACAO_PADRAO)
         elif "trecho_novo" in propriedades:
             fila, padrao = self.atualizacoes, texto(ATUALIZACAO_PADRAO)
+        elif "sugestoes_de_elemento" in propriedades:
+            fila, padrao = self.sugestoes, sugestao_padrao()
         else:
             fila, padrao = self.conferencias, conferencia()
         responder = fila.pop(0) if fila else padrao

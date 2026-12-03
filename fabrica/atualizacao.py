@@ -141,7 +141,10 @@ def trocar_parte(marcada: str, parte: int, codigo: str, novo_id: str, texto: str
     corpo = linhas[inicio + 1 : fim]
     antes = next((i for i, li in enumerate(corpo) if li.strip()), len(corpo))
     depois = next((i for i, li in enumerate(reversed(corpo)) if li.strip()), 0)
-    novo = [f"<!-- elemento: {codigo} | base: {novo_id} -->"]
+    # O marcador mantém o código da parte (brief 037: o código validado de um trecho
+    # sem elemento vale pelo banco, e a estrutura da petição não muda).
+    marcador = partes[parte - 1].codigo or codigo
+    novo = [f"<!-- elemento: {marcador} | base: {novo_id} -->"]
     novo += [""] * antes + texto.strip("\n").split("\n") + [""] * depois
     return "\n".join(linhas[:inicio] + novo + linhas[fim:])
 

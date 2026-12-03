@@ -385,6 +385,7 @@ def blocos(
     numa versão nova é guardada pelo exemplo novo (`trocados`: parte → exemplo).
     """
     trocados = trocados or {}
+    atribuidos = banco.atribuicoes()  # brief 037: o código validado pelo responsável
     lidos: list[tuple[str, str, str, int]] = []
     for n, parte in enumerate(elementos.ler_marcadores(marcada), start=1):
         if parte.codigo is None:
@@ -397,7 +398,7 @@ def blocos(
         elif parte.base is not None and banco.exemplo(parte.base) is not None:
             lidos.append((parte.base, parte.codigo, parte.texto, n))
     return [
-        Bloco(numero=i, total=len(lidos), trecho=t, codigo=c, texto=x, parte=n)
+        Bloco(numero=i, total=len(lidos), trecho=t, codigo=atribuidos.get(t, c), texto=x, parte=n)
         for i, (t, c, x, n) in enumerate(lidos, start=1)
     ]
 
@@ -745,6 +746,41 @@ def salvar_decisao(
 
 
 HISTORICO = ".historico"
+
+
+def renomear_trechos(
+    arquivos: Arquivos,
+    rodada: str,
+    caso: str,
+    codigos: Mapping[str, str],
+    catalogo: CatalogoElementos,
+) -> None:
+    """Brief 037: o título dos trechos ligados (ou desligados) a um elemento validado.
+
+    Só o título muda; o texto e a decisão do trecho continuam. Cópia antes de gravar.
+    """
+    caminho = pasta_de_aprovacao(arquivos, rodada) / nome_do_formulario(caso)
+    if not caminho.is_file():
+        return
+    linhas = caminho.read_text(encoding="utf-8").split("\n")
+    mudou = False
+    for i, linha in enumerate(linhas):
+        achado = _BLOCO.match(linha)
+        if not achado or achado.group(3) not in codigos:
+            continue
+        bloco = Bloco(
+            numero=int(achado.group(1)),
+            total=int(achado.group(2)),
+            trecho=achado.group(3),
+            codigo=codigos[achado.group(3)],
+            texto="",
+        )
+        novo = _titulo_do_bloco(bloco, catalogo, f" — {ATUALIZADO} <!--" in linha)
+        if novo != linha:
+            linhas[i], mudou = novo, True
+    if mudou:
+        _guardar_copia(caminho, arquivos.relogio())
+        _gravar(caminho, "\n".join(linhas), sobrescrever=True)
 
 
 def _guardar_copia(caminho: Path, quando: datetime.datetime) -> Path | None:

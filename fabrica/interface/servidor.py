@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from fabrica import atualizacao, elementos, revisao_trechos
+from fabrica import atualizacao, elementos, revisao_trechos, sugestao_elemento
 from fabrica.comum.formatos import AtualizacaoTrecho, FichaEscolha
 from fabrica.estado import Servicos
 
@@ -199,6 +199,11 @@ def _correcoes(estado: _Estado) -> list[dict[str, Any]]:
 
 def _api_peticoes(estado: _Estado, q: dict[str, str]) -> dict[str, Any]:
     rodada = _validar_rodada(q.get("rodada", ""))
+    pendentes: dict[tuple[str, str], int] = {}
+    for s in sugestao_elemento.estados(estado.servicos.arquivos).values():
+        if s.situacao == "pendente":
+            for chave in dict.fromkeys((t.rodada, t.caso) for t in s.trechos):
+                pendentes[chave] = pendentes.get(chave, 0) + 1
     lista = []
     for caso, caminho in _formularios(estado, rodada):
         ficha = _ficha(estado, rodada, caso)
@@ -211,6 +216,7 @@ def _api_peticoes(estado: _Estado, q: dict[str, str]) -> dict[str, Any]:
                 "materia": ficha.materia.replace("_", " ") if ficha else "",
                 **_contagem(trechos),
                 "atualizados": sum(revisao_trechos.ATUALIZADO in t.titulo for t in trechos),
+                "sugestoes": pendentes.get((rodada, caso), 0),  # brief 037
             }
         )
     return {"rodada": rodada, "peticoes": lista, "correcoes": _correcoes(estado)}
@@ -236,6 +242,7 @@ def _api_peticao(estado: _Estado, q: dict[str, str]) -> dict[str, Any]:
     )
     correcoes = {c.id: c for c in revisao_trechos.ler_correcoes(arquivos)}
     pendentes = {a.trecho: a for a in _pendentes(estado) if (a.rodada, a.caso) == (rodada, caso)}
+    banco = elementos.Banco(arquivos)
     trechos = []
     for t in _trechos_do_formulario(caminho):
         o = origens.get(t.trecho)
@@ -259,7 +266,7 @@ def _api_peticao(estado: _Estado, q: dict[str, str]) -> dict[str, Any]:
                 "numero": t.numero,
                 "total": t.total,
                 "trecho": t.trecho,
-                "codigo": elementos.codigo_do_exemplo(t.trecho),
+                "codigo": banco.codigo_de(t.trecho),
                 "nome": t.titulo.replace(f" — {revisao_trechos.ATUALIZADO}", ""),
                 "texto": t.texto,
                 "decisao": t.decisao,
@@ -284,12 +291,13 @@ def _api_parecidos(estado: _Estado, q: dict[str, str]) -> dict[str, Any]:
     trecho = q.get("trecho", "")
     if not trecho:
         raise ErroPedido("falta o trecho")
-    codigo = elementos.codigo_do_exemplo(trecho)
+    banco = elementos.Banco(estado.servicos.arquivos)
+    codigo = banco.codigo_de(trecho)
     lista = []
     for rodada in _rodadas(estado):
         for caso, caminho in _formularios(estado, rodada):
             for t in _trechos_do_formulario(caminho):
-                if elementos.codigo_do_exemplo(t.trecho) == codigo:
+                if banco.codigo_de(t.trecho) == codigo:
                     lista.append(
                         {
                             "rodada": rodada,
@@ -306,6 +314,62 @@ def _api_parecidos(estado: _Estado, q: dict[str, str]) -> dict[str, Any]:
                         }
                     )
     return {"codigo": codigo, "trechos": lista}
+
+
+def _api_sugestoes(estado: _Estado, _: dict[str, str]) -> dict[str, Any]:
+    """Brief 037: as sugestões de elemento, com os trechos que cada uma cobre."""
+    arquivos = estado.servicos.arquivos
+    catalogo = elementos.ler_catalogo_gravado(arquivos)
+    nomes = {e.codigo: e.nome for e in catalogo.elementos}
+    banco = elementos.Banco(arquivos)
+    lista = []
+    for s in sugestao_elemento.estados(arquivos).values():
+        trechos = []
+        for t in s.trechos:
+            exemplo = banco.exemplo(t.trecho)
+            ficha = _ficha(estado, t.rodada, t.caso)
+            trechos.append(
+                {
+                    "rodada": t.rodada,
+                    "id": t.caso,
+                    "trecho": t.trecho,
+                    "rotulo": ficha.rotulo if ficha else "",
+                    "titulo": exemplo.bloco_titulo if exemplo else "",
+                    "texto": exemplo.texto if exemplo else "",
+                }
+            )
+        nome = s.ficha.nome if s.acao == "criar_novo" and s.ficha else nomes.get(s.codigo, "")
+        lista.append(
+            {
+                "id": s.id,
+                "situacao": s.situacao,
+                "acao": s.acao,
+                "codigo": s.codigo,
+                "nome": nome,
+                "ficha": s.ficha.model_dump() if s.ficha else None,
+                "bloco": s.bloco,
+                "tipo_peca": s.tipo_peca,
+                "justificativa": s.justificativa,
+                "observacao": s.observacao,
+                "trechos": trechos,
+            }
+        )
+    return {"sugestoes": lista, "pendentes": sum(s["situacao"] == "pendente" for s in lista)}
+
+
+def _post_sugestao(estado: _Estado, corpo: dict[str, Any]) -> dict[str, Any]:
+    if estado.rodando:
+        raise ErroPedido("a revisão está sendo aplicada; espere terminar")
+    try:
+        s = sugestao_elemento.validar(
+            _texto(corpo, "id"),
+            _texto(corpo, "decisao"),
+            _texto(corpo, "observacao"),
+            estado.servicos,
+        )
+    except sugestao_elemento.ErroSugestao as erro:
+        raise ErroPedido(str(erro)) from None
+    return {"id": s.id, "situacao": s.situacao}
 
 
 def _api_andamento(estado: _Estado, _: dict[str, str]) -> dict[str, Any]:
@@ -419,11 +483,13 @@ ROTAS_GET: dict[str, Callable[[_Estado, dict[str, str]], dict[str, Any]]] = {
     "/api/peticao": _api_peticao,
     "/api/parecidos": _api_parecidos,
     "/api/andamento": _api_andamento,
+    "/api/sugestoes": _api_sugestoes,  # brief 037
 }
 ROTAS_POST: dict[str, Callable[[_Estado, dict[str, Any]], dict[str, Any]]] = {
     "/api/decisao": _post_decisao,
     "/api/estimar": _post_estimar,
     "/api/aplicar": _post_aplicar,
+    "/api/sugestao": _post_sugestao,  # brief 037
 }
 
 
